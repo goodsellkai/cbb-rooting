@@ -1,0 +1,15 @@
+.venv/
+cache/
+.env
+.env.*
+*.env
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+runs/
+*.egg-info/
+build/
+dist/
+site/
+.claude/settings.local.json

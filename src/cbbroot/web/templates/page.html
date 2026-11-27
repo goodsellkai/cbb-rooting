@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--HEAD-->
+<link rel="icon" href="/static/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="manifest" href="/static/site.webmanifest">
+<link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css">
+<meta name="theme-color" content="#e9eef2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141a20" media="(prefers-color-scheme: dark)">
+</head>
+<body class="<!--KIND-->">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26"><span>cbbroot</span></a>
+    <div class="find" role="search">
+      <label class="sr" for="find">Find a team</label>
+      <input id="find" class="find-input" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Find a team" role="combobox" aria-expanded="false" aria-controls="find-menu">
+      <ul id="find-menu" class="menu" role="listbox" hidden></ul>
+    </div>
+    <nav class="nav" aria-label="Pages">
+      <a href="/bracketology/">Bracketology</a>
+      <a href="/predictions/">Predictions</a>
+      <a href="/bubble/">Bubble</a>
+      <a href="/this-week/">This week</a>
+      <a href="/season-simulator/">Simulator</a>
+      <a href="/conferences/">Conferences</a>
+      <a href="/how-it-works/">How it works</a>
+    </nav>
+  </div>
+</header>
+<main id="main"><!--MAIN--></main>
+<footer class="foot">
+  <div class="foot-in">
+    <p>Built by Kai Goodsell. <a href="https://github.com/goodsellkai/cbb-rooting">Source on GitHub</a>.
+      Not affiliated with the NCAA or any school. Ratings from ESPN's BPI. Not betting advice.</p>
+    <p class="foot-links"><a href="/teams/">All teams</a> <a href="/predictions/">Predictions</a>
+      <a href="/season-simulator/">Season simulator</a> <a href="/how-it-works/">How it works</a>
+      <a href="/privacy/">Privacy</a> <a href="https://cfbroot.com">College football: cfbroot</a></p>
+  </div>
+</footer>
+<script>window.CBB = <!--BOOT-->;</script>
+<script src="/static/app.js" defer></script>
+<!--EXTRA-->
+</body>
+</html>

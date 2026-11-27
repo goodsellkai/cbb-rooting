@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cbbroot",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "cbbroot.cli",
+        "serve",
+        "--port",
+        "8941",
+        "--sims",
+        "20000",
+        "--out",
+        "site"
+      ],
+      "port": 8941
+    }
+  ]
+}

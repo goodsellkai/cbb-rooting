@@ -670,7 +670,7 @@ a.ccard:hover { border-color: var(--steel-2); transform: translateY(-1px); }
 .tc li .tb i { display: block; height: 100%; border-radius: 0 3px 3px 0; background: var(--steel-2); min-width: 1px; }
 
 /* The bubble map: every team in the race at its chance. */
-.bmap-wrap { overflow-x: auto; padding: 0 20px; margin: 0 -20px; }
+.bmap-wrap { overflow-x: auto; padding: 0 var(--gutter); margin: 0 calc(-1 * var(--gutter)); }
 .bmap { position: relative; min-width: 900px; margin: 6px 0 0; }
 .bm { position: absolute; transform: translateX(-50%); width: 28px; height: 28px; display: grid; place-items: center;
   border-radius: 8px; background: var(--paper); border: 1px solid var(--steel-4); margin-bottom: 30px; transition: transform .12s ease; }

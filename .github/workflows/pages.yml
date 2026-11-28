@@ -16,6 +16,10 @@ on:
       sims:
         description: "Seasons to simulate"
         default: "200000"
+      new_history:
+        description: "Start the day-by-day history afresh (the first build only)"
+        type: boolean
+        default: false
 
 # Actions are pinned to a commit rather than a moving tag: a tag can be
 # repointed at anything, and these run with the build's secrets.
@@ -77,8 +81,9 @@ jobs:
         env:
           CBBROOT_SITE_URL: ${{ vars.SITE_URL }}
           CBBROOT_GA_ID: ${{ vars.GA_ID }}
-          # Stop rather than publish a history that lost its past.
-          CBBROOT_HISTORY_STRICT: "1"
+          # Stop rather than publish a history that lost its past, except on
+          # a run asked to start one.
+          CBBROOT_HISTORY_STRICT: ${{ github.event.inputs.new_history == 'true' && '' || '1' }}
         run: cbbroot export --out site --sims "${{ github.event.inputs.sims || '200000' }}"
 
       - name: Deploy

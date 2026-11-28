@@ -16,6 +16,7 @@ import datetime as dt
 import json
 import os
 import socket
+import time
 import urllib.error
 import urllib.request
 
@@ -36,14 +37,32 @@ def empty(year: int) -> dict:
     return {"year": year, "metrics": METRICS, "days": [], "teams": {}}
 
 
+def _read(url: str, tries: int = 3):
+    """The published file. A read that fails other than with a 404 is tried
+    again: one slow response should not stop a build."""
+    for attempt in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "cbbroot-build"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as err:
+            if err.code == 404 or attempt == tries - 1:
+                raise
+        except urllib.error.URLError as err:
+            if isinstance(err.reason, socket.gaierror) or attempt == tries - 1:
+                raise
+        except (OSError, ValueError):
+            if attempt == tries - 1:
+                raise
+        time.sleep(5 * (attempt + 1))
+    raise RuntimeError("unreachable")
+
+
 def fetch(site: str, year: int, log=print) -> dict:
     """The published history, else the cached copy, else a new one."""
     strict = bool(os.environ.get("CBBROOT_HISTORY_STRICT"))
     try:
-        req = urllib.request.Request(f"{site.rstrip('/')}/data/history.json",
-                                     headers={"User-Agent": "cbbroot-build"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            hist = json.loads(r.read())
+        hist = _read(f"{site.rstrip('/')}/data/history.json")
         if hist.get("year") == year and hist.get("metrics") == METRICS:
             return hist
         return empty(year)

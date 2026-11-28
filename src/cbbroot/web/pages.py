@@ -318,8 +318,8 @@ def home_body(state, league, proj, stakes, n_sims, lastnight=None, movers=None) 
 {moves}
 {bubble}
 <section class="block">
-  <div class="bh"><h2>Conferences</h2></div>
-  {conference_grid(state, league, depth=0)}
+  <div class="bh"><h2>Conferences</h2><a href="conferences/">All 32</a></div>
+  {conference_cards(state, league, depth=0, limit=8)}
 </section>"""
 
 
@@ -434,6 +434,52 @@ def bubble_strip(state, proj, league, depth: int) -> str:
             f'<ol class="lout">{side([("First four out", proj["first_out"]), ("Next four out", proj["next_out"])])}</ol></div>'
             f'<p class="note">The field if the season ended today. Bars are each team\'s chance of '
             f'making it.</p>')
+
+
+def conf_card(state, conf, league, depth: int, big: bool = False) -> str:
+    """A conference at a glance: the NCAA bids it can expect, and who takes
+    its automatic one, as a bar split into each contender's share in its own
+    colour."""
+    by = {t.idx: t for t in state.teams}
+    rows = sorted((r for r in league if r["conference"] == conf.name),
+                  key=lambda r: -r["p"]["win_conf_tourney"])
+    if not rows:
+        return ""
+    bids = sum(r["p"]["make_field"] for r in rows)
+    top = [r for r in rows if r["p"]["win_conf_tourney"] >= 0.04][:4] or rows[:1]
+    rest = max(0.0, 1.0 - sum(r["p"]["win_conf_tourney"] for r in top))
+    segs = "".join(
+        f'<i style="flex:{r["p"]["win_conf_tourney"]:.4f};--c:{e(by[r["idx"]].color or "#4e6a82")}" '
+        f'title="{e(r["team"])} {pct(r["p"]["win_conf_tourney"])}"></i>' for r in top)
+    if rest > 0.005:
+        segs += f'<i class="rest" style="flex:{rest:.4f}" title="Anyone else {pct(rest)}"></i>'
+    leads = "".join(
+        f'<span>{logo(by[r["idx"]], 18)}<b>{pct(r["p"]["win_conf_tourney"], 0)}</b></span>' for r in top[:3])
+    if big:
+        leads = "".join(
+            f'<span style="flex:{r["p"]["win_conf_tourney"]:.4f}">{logo(by[r["idx"]], 18)}'
+            f'<em>{e(by[r["idx"]].abbreviation or r["team"])}</em><b>{pct(r["p"]["win_conf_tourney"], 0)}</b></span>'
+            for r in top)
+        if rest > 0.005:
+            leads += f'<span class="rest" style="flex:{rest:.4f}"><em>Others</em><b>{pct(rest, 0)}</b></span>'
+    head = (f'<b class="cc-n">{e(conf.name)}</b>' if not big else "")
+    inner = (f'<div class="cc-h">{head}<span class="cc-bids"><em>{bids:.1f}</em> '
+             f'{"bid" if round(bids, 1) == 1.0 else "bids"}</span></div>'
+             f'<div class="cc-bar" role="img" aria-label="Chance of winning the {e(conf.name)} '
+             f'tournament">{segs}</div><div class="cc-lead">{leads}</div>')
+    if big:
+        return f'<div class="ccard big">{inner}<p class="cc-note">Bids: how many of its teams make the field, on average. Bar: who takes the automatic bid.</p></div>'
+    return f'<a class="ccard" href="{"../" * depth}conference/{slug(conf.name)}/">{inner}</a>'
+
+
+def conference_cards(state, league, depth: int, limit: int | None = None) -> str:
+    """Every conference's card, the ones sending the most teams first."""
+    bids = {c.name: sum(r["p"]["make_field"] for r in league if r["conference"] == c.name)
+            for c in state.conferences}
+    confs = sorted(state.conferences, key=lambda c: (-bids[c.name], c.name))
+    if limit:
+        confs = confs[:limit]
+    return f'<div class="ccards">{"".join(conf_card(state, c, league, depth) for c in confs)}</div>'
 
 
 def conference_grid(state, league, depth: int) -> str:
@@ -775,8 +821,10 @@ def conference_body(state, conf, rows, n_sims, finals, race_html) -> str:
         pairs = f'<section class="block"><div class="bh"><h2>Likeliest tournament finals</h2></div><ol class="finals">{items}</ol></section>'
     others = " ".join(f'<a href="../{slug(c.name)}/">{e(c.name)}</a>'
                       for c in sorted(state.conferences, key=lambda c: c.name) if c.name != conf.name)
+    league = [{"idx": r["idx"], "team": r["team"], "conference": conf.name, "p": r["p"]} for r in rows]
     return f"""<h1 class="ph">{e(conf.name)}</h1>
 {updated_line(state, n_sims)}
+{conf_card(state, conf, league, 2, big=True)}
 <section class="block"><div class="bh"><h2>The race</h2></div>{table}</section>
 {race_html}
 {pairs}
@@ -861,6 +909,36 @@ chance to reach each round</a>.</p>
 <tbody>{seed_rows}</tbody></table></div></section>"""
 
 
+def bubble_map(state, league, lo: float = 0.2, hi: float = 0.95) -> str:
+    """Every team in the race for a place, its logo at its chance of making
+    the field, stacked where they crowd."""
+    by = {t.idx: t for t in state.teams}
+    rows = sorted((r for r in league if lo <= r["p"]["make_field"] <= hi and by[r["idx"]].eligible),
+                  key=lambda r: r["p"]["make_field"])
+    gap = 3.0                       # in percentage points of the axis, a logo's width
+    tops: list[float] = []
+    items = ""
+    for r in rows:
+        x = 100 * (r["p"]["make_field"] - lo) / (hi - lo)
+        lane = next((k for k, last in enumerate(tops) if x - last >= gap), None)
+        if lane is None:
+            lane = len(tops)
+            tops.append(x)
+        else:
+            tops[lane] = x
+        t = by[r["idx"]]
+        items += (f'<a class="bm" href="../team/{slug(t.school)}/" style="left:{x:.2f}%;bottom:{lane * 30}px" '
+                  f'title="{e(t.school)} {pct(r["p"]["make_field"])}">{logo(t, 24)}'
+                  f'<span class="sr">{e(t.school)} {pct(r["p"]["make_field"])}</span></a>')
+    ticks = "".join(f'<span style="left:{100 * (v - lo) / (hi - lo):.2f}%">{int(100 * v)}%</span>'
+                    for v in (0.2, 0.35, 0.5, 0.65, 0.8, 0.95))
+    half = 100 * (0.5 - lo) / (hi - lo)
+    return (f'<div class="bmap-wrap"><div class="bmap" style="height:{max(1, len(tops)) * 30 + 34}px">'
+            f'<span class="bm-half" style="left:{half:.2f}%"></span>{items}'
+            f'<div class="bm-axis">{ticks}</div></div></div>'
+            f'<p class="note">Every team with a 20% to 95% chance of making the field, at its chance.</p>')
+
+
 def bubble_body(state, proj, league, n_sims) -> str:
     by = {t.idx: t for t in state.teams}
     if proj.get("fixed"):
@@ -882,7 +960,8 @@ def bubble_body(state, proj, league, n_sims) -> str:
                  f'{odds_cell(max(atl, 0.0))}</tr>')
     return f"""<h1 class="ph">Bubble watch</h1>
 {updated_line(state, n_sims)}
-<section class="block">{bubble_strip(state, proj, league, depth=1)}</section>
+<section class="block"><div class="bh"><h2>The race for a place</h2></div>{bubble_map(state, league)}</section>
+<section class="block"><div class="bh"><h2>Either side of the cut line</h2></div>{bubble_strip(state, proj, league, depth=1)}</section>
 <section class="block"><div class="bh"><h2>Everyone between 15% and 90%</h2></div>
 <div class="tw"><table class="odds"><thead><tr><th>Team</th><th>Conference</th><th class="num">Record</th>
 <th class="num">Field</th><th class="num">Auto bid</th><th class="num">At-large</th></tr></thead>
@@ -975,23 +1054,37 @@ def teams_body(state, league) -> str:
     odds = {r["idx"]: r["p"]["make_field"] for r in league}
     out = ""
     for c in sorted(state.conferences, key=lambda c: c.name):
-        items = "".join(f'<li>{team_link(by[i], 1)}<b>{pct(odds.get(i))}</b></li>'
-                        for i in sorted(c.team_idxs, key=lambda i: by[i].school))
+        items = "".join(
+            f'<li>{team_link(by[i], 1)}<span class="tb"><i style="width:{100 * (odds.get(i) or 0):.1f}%"></i></span>'
+            f'<b>{pct(odds.get(i))}</b></li>'
+            for i in sorted(c.team_idxs, key=lambda i: (-(odds.get(i) or 0), by[i].school)))
         out += f'<section class="tc"><h2><a href="../conference/{slug(c.name)}/">{e(c.name)}</a></h2><ul>{items}</ul></section>'
     return f'<h1 class="ph">All 365 teams</h1><p class="lead">Each team\'s chance of making the NCAA tournament.</p><div class="teams">{out}</div>'
 
 
 def conferences_body(state, league) -> str:
-    return (f'<h1 class="ph">Conferences</h1><p class="lead">The favourite to win each '
-            f'conference tournament and take its automatic bid.</p>{conference_grid(state, league, depth=1)}')
+    return (f'<h1 class="ph">Conferences</h1><p class="lead">How many bids each league can expect, '
+            f'and who takes its automatic one.</p>{conference_cards(state, league, depth=1)}')
 
 
 def method_body(state, n_sims) -> str:
     p = state.params
+    left = sum(1 for g in state.games if g["status"] == 0 and g["kind"] == "reg")
+    steps = [("Every game left", f"{left:,} games", "played from each team's rating"),
+             ("Conference tournaments", f"{len(state.conferences)} champions", "each in its own format"),
+             ("Selection Sunday", f"{p.field_size} teams", "picked and seeded like the committee"),
+             ("The bracket", "1 champion", "played to the title game")]
+    flow = "".join(f'<li><b>{a}</b><em>{b}</em><span>{c}</span></li>' for a, b, c in steps)
+    facts = [(f"{p.hca:.2f}", "points of home court"), (f"{p.sigma:.1f}", "points a result can swing"),
+             ("105 of 108", "at-large teams picked as the committee did, 2024 to 2026"),
+             ("0.83", "seed lines off the committee, on average")]
+    strip = "".join(f'<li><b>{a}</b><span>{b}</span></li>' for a, b in facts)
     return f"""<h1 class="ph">How it works</h1>
+<p class="lead">One season is played to a champion, {sims(n_sims)} times. A team's chance is how
+often it got there.</p>
+<ol class="flow">{flow}</ol>
+<ul class="facts">{strip}</ul>
 <div class="prose">
-<p>The rest of the season is played out {sims(n_sims)} times. Every simulated season runs to the
-national title game, so each team's chance at each step is how often it got there.</p>
 <h2>A game</h2>
 <p>Each team's strength is ESPN's Basketball Power Index: points better than an average Division I
 team on a neutral floor. The home team gets {p.hca:.2f} points, the average home margin in last

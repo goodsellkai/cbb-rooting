@@ -26,7 +26,8 @@ def site(season, tmp_path_factory):
     mp.setattr(history, "CACHE", out.parent / "history-cache.json")
     yesterday = (today - dt.timedelta(days=1)).isoformat()
     past = {"year": season.year, "metrics": history.METRICS, "days": [yesterday],
-            "teams": {slug(t.school): [[5000] * len(history.METRICS)] for t in season.d1_teams}}
+            "teams": {slug(t.school): [[5000] * len(history.METRICS)] for t in season.d1_teams},
+            "seeds": {yesterday: {slug(t.school): 8 for t in season.d1_teams[:60]}}}
     mp.setattr(history, "fetch", lambda site, year, log=print: past)
     EX.SAMPLES = 3
     EX.REPLAY_SIMS = 2000
@@ -84,6 +85,17 @@ def test_the_history_carries_on_from_yesterday(site, season):
     assert len(team["history"]["v"]) == 2
     movers = json.loads((site / "data" / "movers.json").read_text())
     assert movers["since"] == hist["days"][0] and movers["up"] and movers["down"]
+
+
+def test_the_seed_list_moves_from_yesterday(site, season):
+    hist = json.loads((site / "data" / "history.json").read_text())
+    proj = json.loads((site / "data" / "projection.json").read_text())
+    today = hist["seeds"][season.today.isoformat()]
+    assert today == {slug(season.teams[en["idx"]].school): en["line"] for en in proj["entries"]}
+    seeds = history.seed_moves(hist)
+    assert seeds["since"] == (season.today - dt.timedelta(days=1)).isoformat()
+    assert all(m == "new" or 8 - today[t] == m for t, m in seeds["moves"].items())
+    assert 'class="sdmv' in (site / "bracketology" / "index.html").read_text(encoding="utf-8")
 
 
 def test_last_night_is_valued_from_the_morning_before(site, season):

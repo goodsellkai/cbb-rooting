@@ -424,11 +424,22 @@ def day_label(g) -> str:
     return f"{d:%a} {d:%b} {d.day}"
 
 
-def bubble_strip(state, proj, league, depth: int) -> str:
+def bubble_strip(state, proj, league, depth: int, seeds: dict | None = None) -> str:
     """The teams either side of the cut line if the season ended today, each
-    with its chance of making the field."""
+    with its chance of making the field, and who crossed it since the day
+    before when that is known."""
     by = {t.idx: t for t in state.teams}
     odds = {r["idx"]: r["p"]["make_field"] for r in league}
+    moves = (seeds or {}).get("moves") or {}
+    dropped = set((seeds or {}).get("out") or [])
+
+    def tag(t):
+        s = slug(by[t].school)
+        if moves.get(s) == "new":
+            return ' <span class="sdmv up" title="New to the field">new</span>'
+        if s in dropped:
+            return ' <span class="sdmv dn" title="Out of the field">out</span>'
+        return ""
 
     def side(groups):
         out = ""
@@ -436,7 +447,8 @@ def bubble_strip(state, proj, league, depth: int) -> str:
             out += f'<li class="grp">{name}</li>'
             for t in ts:
                 p = odds.get(t) or 0.0
-                out += (f'<li>{team_link(by[t], depth)}<span class="lb"><i style="width:{100 * p:.1f}%">'
+                out += (f'<li><span class="lnm">{team_link(by[t], depth)}{tag(t)}</span>'
+                        f'<span class="lb"><i style="width:{100 * p:.1f}%">'
                         f'</i></span><b>{pct(p)}</b></li>')
         return out
     return (f'<div class="ladder"><ol class="lin">{side([("Last four byes", proj["last_byes"]), ("Last four in", proj["last_in"])])}</ol>'
@@ -870,49 +882,138 @@ def race_html(state, conf, magic) -> str:
 
 # Bracketology and the bubble
 
-def bracketology_body(state, proj, league, n_sims) -> str:
+REGION_ORDER = [1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15]
+
+
+def seed_move(mv) -> str:
+    """A team's move in the projected field since the day before."""
+    if mv == "new":
+        return '<span class="sdmv up" title="New to the field">new</span>'
+    if not mv:
+        return ""
+    lines = f'{abs(mv)} seed line{"s" if abs(mv) > 1 else ""}'
+    if mv > 0:
+        return f'<span class="sdmv up" title="Up {lines}">&#9650;{mv}</span>'
+    return f'<span class="sdmv dn" title="Down {lines}">&#9660;{-mv}</span>'
+
+
+def top_seeds(state, proj, league, fixed: bool) -> str:
+    """The four 1 seeds as tiles in their own colours."""
+    by = {t.idx: t for t in state.teams}
+    odds = {r["idx"]: r["p"] for r in league}
+    names = proj.get("regions") or [f"Region {k + 1}" for k in range(4)]
+    ones = sorted((en for en in proj["entries"] if en["line"] == 1), key=lambda en: en["overall"])
+    tiles = ""
+    for en in ones:
+        t = by[en["idx"]]
+        color, tone = band_tone(t.color)
+        title = odds.get(en["idx"], {}).get("win_title")
+        tiles += (f'<a class="one1 {tone}" style="--tc:{color}" href="../team/{slug(t.school)}/">'
+                  f'<span class="o-top">{plate(t, 34)}<em>{"" if fixed else en["overall"]}</em></span>'
+                  f'<b>{e(t.school)}</b><span class="o-sub">{e(names[en["region"]])}, '
+                  f'{rec(*en["record"])}</span>'
+                  f'<span class="o-sub">{pct(title)} to win it all</span></a>')
+    return f'<div class="ones">{tiles}</div>'
+
+
+def region_pods(state, proj, league, rg: int, fixed: bool, moves: dict) -> str:
+    """One region as its eight first games, each a pod of two lines joined
+    by a bracket, the top half facing the bottom half."""
+    by = {t.idx: t for t in state.teams}
+    odds = {r["idx"]: r["p"] for r in league}
+    measure = "reach_r32" if fixed else "make_field"
+    cell: dict[int, list] = {}
+    for en in proj["entries"]:
+        if en["region"] == rg:
+            cell.setdefault(en["line"], []).append(en)
+
+    def line(entry, cls="pt"):
+        t = by[entry["idx"]]
+        mv = moves.get(slug(t.school))
+        return (f'<span class="{cls}" style="--tc:{band_tone(t.color)[0]}">'
+                f'<a href="../team/{slug(t.school)}/">{logo(t, 20)}<span class="nm">{e(t.school)}</span></a>'
+                f'{seed_move(mv)}<b>{pct(odds.get(entry["idx"], {}).get(measure))}</b></span>')
+
+    pods = ""
+    for k in range(0, 16, 2):
+        rows = ""
+        for s in REGION_ORDER[k:k + 2]:
+            teams = cell.get(s, [])
+            if len(teams) > 1:
+                rows += (f'<li class="pduo" title="Opening round"><span class="sd">{s}</span>'
+                         f'<span class="duo">{"".join(line(x) for x in teams)}</span></li>')
+            elif teams:
+                rows += f'<li><span class="sd">{s}</span>{line(teams[0])}</li>'
+        side = "pod" if k < 8 else "pod flip"
+        pods += f'<ol class="{side}">{rows}</ol>'
+    names = proj.get("regions") or [f"Region {k + 1}" for k in range(4)]
+    one = next((by[en["idx"]] for en in cell.get(1, [])), None)
+    head = (f'<div class="rgn-h">{plate(one, 22) if one else ""}<h3>{e(names[rg])}</h3></div>')
+    return f'<section class="rgn">{head}<div class="pods">{pods}</div></section>'
+
+
+def bids_by_conference(state, proj) -> str:
+    """How many teams each league puts in the field, as a row of its logos."""
+    by = {t.idx: t for t in state.teams}
+    confs: dict[str, list] = {}
+    for en in sorted(proj["entries"], key=lambda en: en["overall"]):
+        confs.setdefault(by[en["idx"]].conference, []).append(by[en["idx"]])
+    multi = sorted(((c, ts) for c, ts in confs.items() if len(ts) > 1), key=lambda x: (-len(x[1]), x[0]))
+    single = sum(1 for ts in confs.values() if len(ts) == 1)
+    rows = ""
+    for c, ts in multi:
+        logos = "".join(f'<a href="../team/{slug(t.school)}/" title="{e(t.school)}">{logo(t, 22)}</a>'
+                        for t in ts)
+        rows += (f'<li><a class="bidn" href="../conference/{slug(c)}/">{e(c)}</a>'
+                 f'<span class="bidlogos">{logos}</span><b>{len(ts)}</b></li>')
+    note = (f'<p class="note">And {single} more {"league" if single == 1 else "leagues"} '
+            f'with one team each.</p>' if single else "")
+    return f'<ol class="bidrow">{rows}</ol>{note}'
+
+
+def bracketology_body(state, proj, league, n_sims, seeds=None) -> str:
     by = {t.idx: t for t in state.teams}
     odds = {r["idx"]: r["p"] for r in league}
     fixed = bool(proj.get("fixed"))
-    region_names = proj.get("regions") or [f"Region {k + 1}" for k in range(4)]
-    regions = {0: [], 1: [], 2: [], 3: []}
-    for en in proj["entries"]:
-        regions[en["region"]].append(en)
-    order = [1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15]
-    grid = ""
-    for rg in range(4):
-        cell = {}
-        for en in regions[rg]:
-            cell.setdefault(en["line"], []).append(en)
-        lines = ""
-        for k, s in enumerate(order):
-            teams = cell.get(s, [])
-            names = " / ".join(f'{logo(by[x["idx"]], 18)}<a href="../team/{slug(by[x["idx"]].school)}/">{e(by[x["idx"]].school)}</a>'
-                               for x in teams)
-            tag = ' <span class="or">opening round</span>' if any(x["opening"] for x in teams) else ""
-            gap = " gap" if k % 2 == 1 else ""
-            lines += f'<li class="bl{gap}"><span class="sd">{s}</span><span class="bn">{names}{tag}</span></li>'
-        grid += f'<div class="region"><h3>{e(region_names[rg])}</h3><ol>{lines}</ol></div>'
+    seeds = seeds or {}
+    moves = {} if fixed else seeds.get("moves") or {}
+    pods = "".join(region_pods(state, proj, league, rg, fixed, moves) for rg in range(4))
+    key = ("Numbers are each team's chance of winning its first game."
+           if fixed else "Numbers are each team's chance of making the field.")
+    key += " Two teams on one line meet in the opening round."
+    if moves and seeds.get("since"):
+        d = dt.date.fromisoformat(seeds["since"])
+        key += f" Arrows are seed lines gained or lost since {d:%A}."
+    bids = (f'<section class="block"><div class="bh"><h2>Bids by conference</h2></div>'
+            f'{bids_by_conference(state, proj)}</section>')
+    if fixed:
+        return f"""<h1 class="ph">The bracket</h1>
+{updated_line(state, n_sims)}
+<p class="lead">The {state.year} NCAA tournament as the committee seeded it.
+<a href="../predictions/">Every team's chance to reach each round</a>.</p>
+{top_seeds(state, proj, league, fixed)}
+<p class="note bkey">{key}</p>
+<div class="brk">{pods}</div>
+{bids}"""
     seed_rows = ""
     for en in sorted(proj["entries"], key=lambda x: x["overall"]):
         t = by[en["idx"]]
         p = odds.get(en["idx"], {})
         bid = "auto" if en["bid"] == "auto" else "at-large"
         seed_rows += (f'<tr><td class="num">{en["overall"]}</td><td class="num">{en["line"]}</td>'
-                      f'<td>{team_link(t, 1)}</td><td>{e(t.conference)}</td><td class="dim">{bid}</td>'
+                      f'<td>{team_link(t, 1)} {seed_move(moves.get(slug(t.school)))}</td>'
+                      f'<td>{e(t.conference)}</td><td class="dim">{bid}</td>'
                       f'<td class="num">{rec(*en["record"])}</td>{odds_cell(p.get("make_field"))}'
                       f'{odds_cell(p.get("top4_seed"))}</tr>')
-    if fixed:
-        return f"""<h1 class="ph">The bracket</h1>
-{updated_line(state, n_sims)}
-<p class="lead">The {state.year} NCAA tournament as the committee seeded it. Regions on the left
-meet the one beside them in the national semifinals. <a href="../predictions/">Every team's
-chance to reach each round</a>.</p>
-<div class="bracket">{grid}</div>"""
     return f"""<h1 class="ph">Bracketology</h1>
 {updated_line(state, n_sims)}
 <p class="lead">The field if the season ended today, picked and seeded by the committee model.</p>
-<div class="bracket">{grid}</div>
+{top_seeds(state, proj, league, fixed)}
+<p class="note bkey">{key}</p>
+<div class="brk">{pods}</div>
+<section class="block"><div class="bh"><h2>The cut line</h2><a href="../bubble/">Bubble watch</a></div>
+{bubble_strip(state, proj, league, depth=1, seeds=seeds)}</section>
+{bids}
 <section class="block"><div class="bh"><h2>The seed list</h2></div>
 <div class="tw"><table class="odds"><thead><tr><th class="num">#</th><th class="num">Seed</th><th>Team</th>
 <th>Conference</th><th>Bid</th><th class="num">Record</th><th class="num">Field</th><th class="num">Top-4 seed</th></tr></thead>

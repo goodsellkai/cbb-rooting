@@ -209,6 +209,10 @@ def export(out: Path, n_sims: int = DEFAULT_SIMS, log=print, state=None) -> None
                     "p": dict(zip(lg.metric_names, (lg.team_counts[j] / lg.n_sims).tolist()))}
                    for j in range(len(lg.d1_idx))]
     hist = history.record(history.fetch(pages.SITE_URL, state.year, log), today, league_rows)
+    proj = project_fixed(state, ki) if fixed else project(state)
+    if not fixed:
+        history.record_seeds(hist, today, {slug(state.teams[en["idx"]].school): en["line"]
+                                           for en in proj["entries"]})
     history.save(hist)
 
     if out.exists():
@@ -223,8 +227,7 @@ def export(out: Path, n_sims: int = DEFAULT_SIMS, log=print, state=None) -> None
     size = _write(out / "data" / "state.json",
                   state_payload(state, lg, build=BUILD, window=window, bracket=bracket))
     size += _write(out / "data" / "league.json", league_payload(lg))
-    size += _write(out / "data" / "projection.json",
-                   clean(project_fixed(state, ki) if fixed else project(state)))
+    size += _write(out / "data" / "projection.json", clean(proj))
     measure = "win_title" if fixed else "make_field"
     size += _write(out / "data" / "stakes.json", clean(
         [{"id": x["game"]["game_id"], "places": x["places"], "movers": x["movers"],
@@ -315,6 +318,7 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
                             "p_home": x.get("p")}
                            for x in lastnight.get("stakes", []) if x["id"] in games]
     movers = read(out, "movers.json", {"since": None, "up": [], "down": []})
+    seed_moves = history.seed_moves(read(out, "history.json", {}))
 
     if (out / "static").exists():
         shutil.rmtree(out / "static")
@@ -370,7 +374,7 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
     info("bracketology", f"Bracketology {state.year}: the projected 76-team NCAA tournament field",
          "The NCAA tournament field if the season ended today, seeded by a committee model that "
          "picked 105 of 108 at-large teams correctly from 2024 to 2026.",
-         pages.bracketology_body(state, proj, league, n))
+         pages.bracketology_body(state, proj, league, n, seed_moves))
     info("predictions", f"NCAA tournament predictions {state.year}: every team's odds to "
          "reach each round",
          "Every contender's chance to make the NCAA tournament, the Sweet 16, the Elite Eight, "

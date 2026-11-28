@@ -707,3 +707,73 @@ a.ccard:hover { border-color: var(--steel-2); transform: translateY(-1px); }
 /* A week of games: each day under its heading. */
 .stakes li.dayh { display: block; padding: 18px 0 6px; border: 0; font-size: 15px; font-weight: 780; font-stretch: 82%; color: var(--ink); }
 .stakes li.dayh:first-child { padding-top: 4px; }
+
+/* Bracketology: the 1 seeds as tiles in their colours, then each region as
+   its eight first games, a pod of two lines joined by a bracket, the top
+   half of the region facing the bottom half. */
+.ones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
+.one1 { display: grid; gap: 3px; padding: 12px 14px 14px; border-radius: var(--radius); background: var(--tc);
+        color: var(--team-fg); text-decoration: none; position: relative; overflow: hidden; }
+.one1.on-dark { --team-fg: #fff; --team-sub: rgba(255, 255, 255, .82); }
+.one1.on-light { --team-fg: #14202a; --team-sub: rgba(20, 32, 42, .8); }
+.one1 .o-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+.one1 .o-top em { font-style: normal; font-size: 40px; line-height: .8; font-weight: 820; font-stretch: 70%; opacity: .35; }
+.one1 b { font-size: 19px; font-weight: 800; font-stretch: 85%; line-height: 1.1; }
+.one1 .o-sub { font-size: 13px; color: var(--team-sub); font-variant-numeric: tabular-nums; }
+.one1:hover b { text-decoration: underline; }
+.bkey { margin: 0 0 12px; }
+
+.brk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 34px; margin: 0 0 36px; }
+.rgn-h { display: flex; align-items: center; gap: 8px; padding-bottom: 7px; margin-bottom: 10px; border-bottom: 2px solid var(--ink); }
+.rgn-h .pl { padding: 2px; border: 1px solid var(--steel-3); }
+.rgn-h h3 { font-size: 17px; font-weight: 780; }
+.pods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column;
+        grid-template-rows: repeat(4, auto); gap: 8px 30px; }
+.pod { list-style: none; margin: 0; padding: 0; position: relative; background: var(--paper);
+       border: 1px solid var(--steel-3); border-radius: var(--radius); display: flex; flex-direction: column; }
+.pod > li { flex: 1 0 auto; }
+.pod::after { content: ""; position: absolute; top: 25%; bottom: 25%; right: -15px; width: 12px;
+              border: 2px solid var(--steel-3); border-left: 0; border-radius: 0 5px 5px 0; }
+.pod.flip::after { right: auto; left: -15px; border: 2px solid var(--steel-3); border-right: 0; border-radius: 5px 0 0 5px; }
+.pod > li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); align-items: center; min-height: 32px; }
+.pod > li + li { border-top: 1px solid var(--steel-4); }
+.pod .sd { font-weight: 800; font-stretch: 75%; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums;
+           font-size: 14px; padding-right: 2px; }
+.pt { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px;
+      padding: 5px 9px 5px 8px; min-width: 0; box-shadow: inset 3px 0 0 var(--tc); margin-left: 6px; }
+.pt a { display: flex; align-items: center; gap: 6px; min-width: 0; text-decoration: none; color: var(--ink); }
+.pt a:hover .nm { text-decoration: underline; }
+.pt .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; }
+.pt b { font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; font-stretch: 85%; }
+.duo { display: grid; min-width: 0; }
+.duo .pt { padding-top: 3px; padding-bottom: 3px; }
+.duo .pt .nm { font-size: 13.5px; }
+.duo .pt + .pt { border-top: 1px dashed var(--steel-3); }
+.sdmv { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sdmv.up { color: var(--rim-ink); }
+.sdmv.dn { color: var(--muted); }
+
+/* Bids by conference: each league a row of its teams' logos. */
+.bidrow { list-style: none; margin: 0; padding: 0; }
+.bidrow li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 2rem; align-items: center; gap: 10px;
+             padding: 6px 0; border-bottom: 1px solid var(--steel-4); }
+.bidn { font-weight: 650; text-decoration: none; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bidn:hover { text-decoration: underline; }
+.bidlogos { display: flex; flex-wrap: wrap; gap: 4px; }
+.bidlogos a { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--paper);
+              border: 1px solid var(--steel-4); }
+.bidrow b { text-align: right; font-size: 20px; font-weight: 800; font-stretch: 75%; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) {
+  .brk { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .ones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .one1 b { font-size: 17px; }
+  .pods { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; grid-template-rows: none; }
+  .pod.flip::after { left: auto; right: -15px; border: 2px solid var(--steel-3); border-left: 0; border-radius: 0 5px 5px 0; }
+  .pods .pod { margin-right: 16px; }
+  .bidrow li { grid-template-columns: minmax(0, 1fr) 2rem; }
+  .bidrow .bidlogos { grid-column: 1 / -1; grid-row: 2; }
+}
+.lnm { display: flex; align-items: center; gap: 6px; min-width: 0; }

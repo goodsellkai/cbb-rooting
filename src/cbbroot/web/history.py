@@ -114,6 +114,29 @@ def record(hist: dict, day: dt.date, league_rows: list[dict]) -> dict:
     return hist
 
 
+def record_seeds(hist: dict, day: dt.date, lines: dict[str, int], keep: int = 10) -> dict:
+    """Today's projected seed line for each team in the field. Only the last
+    few days are kept: the seed list only ever compares with the day before."""
+    seeds = hist.setdefault("seeds", {})
+    seeds[day.isoformat()] = lines
+    for k in sorted(seeds)[:-keep]:
+        del seeds[k]
+    return hist
+
+
+def seed_moves(hist: dict) -> dict:
+    """Each team's move in the projected field since the last day before
+    today's: lines gained (negative when it dropped), "new" for a team that
+    was not in, and the teams that fell out."""
+    seeds = hist.get("seeds") or {}
+    days = sorted(seeds)
+    if len(days) < 2:
+        return {"since": None, "moves": {}, "out": []}
+    now, before = seeds[days[-1]], seeds[days[-2]]
+    moves = {t: (before[t] - line if t in before else "new") for t, line in now.items()}
+    return {"since": days[-2], "moves": moves, "out": [t for t in before if t not in now]}
+
+
 def save(hist: dict) -> None:
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(hist, separators=(",", ":")), encoding="utf-8")

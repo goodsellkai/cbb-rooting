@@ -442,6 +442,13 @@ def build_season(year: int, conferences: list[dict], games: list[dict], bpi: dic
     teams: list[TeamInfo] = []
     by_id: dict[str, int] = {}
     confs: list[ConferenceInfo] = []
+    # The power index carries no colours; every scoreboard game carries both
+    # teams'.
+    side_color: dict[str, str] = {}
+    for g in games:
+        for side in (g["home"], g["away"]):
+            if side.get("color"):
+                side_color[side["id"]] = side["color"]
     for c in sorted(conferences, key=lambda c: CR.short_name(c["name"])):
         name = CR.short_name(c["name"])
         ci = len(confs)
@@ -456,7 +463,8 @@ def build_season(year: int, conferences: list[dict], games: list[dict], bpi: dic
                 rating=float(r.get("bpi", 0.0)), offense=float(r.get("offense", 0.0)),
                 defense=float(r.get("defense", 0.0)), bpi_rank=int(r.get("rank", 0)),
                 logo=r.get("logo") or t.get("logo") or "",
-                color=("#" + r["color"]) if r.get("color") else None,
+                color=("#" + (r.get("color") or side_color[t["id"]])
+                       if (r.get("color") or side_color.get(t["id"])) else None),
                 alt_color=("#" + r["alt_color"]) if r.get("alt_color") else None))
             by_id[t["id"]] = idx
             idxs.append(idx)

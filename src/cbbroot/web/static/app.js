@@ -139,12 +139,38 @@ function pickMetric(m, quiet = false) {
   METRIC = m;
   document.querySelectorAll(".step, .chip").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === m));
   try { localStorage.setItem("cbbroot.metric", m); } catch { /* private mode */ }
+  renderNext();
   renderNeeds();
   renderSlate();
   renderRecords();
   renderToday();
   renderLast();
   renderHist();
+}
+
+// The next game, in the band: who and when, the chance to win it, and the
+// chosen measure after each result.
+function renderNext() {
+  const box = $("nextup");
+  if (!box) return;
+  const mi = metricIndex(METRIC);
+  const byId = new Map(TEAM.own.map((o) => [o.id, o]));
+  const g = STATE.games.map(gameOf).filter((x) => byId.has(x.id) && x.status === 0)
+    .sort((a, b) => (a.start || a.day).localeCompare(b.start || b.day))[0];
+  if (!g) { box.hidden = true; return; }
+  const o = byId.get(g.id);
+  const home = g.home === TEAM.idx;
+  const opp = teamOf(home ? g.away : g.home);
+  const chance = g.ph == null ? null : (home ? g.ph : 1 - g.ph);
+  const when = `${dayLabel(g.day)}${tipTime(g) ? `, ${tipTime(g)}` : ""}`;
+  const plate = opp.logo ? `<span class="pl"><img src="${esc(opp.logo)}" alt="" width="26" height="26"></span>` : "";
+  const z = SETTLED.has(METRIC);
+  box.innerHTML = `<p class="nx-h"><span>Next</span><span>${esc(when)}</span></p>
+    <div class="nx-m">${plate}<span class="nx-o"><span class="at">${home || g.neutral ? "vs" : "at"}</span> ${opp.slug ? `<a href="/team/${opp.slug}/">${esc(opp.name)}</a>` : esc(opp.name)}</span>
+      ${chance == null ? "" : `<b title="Chance to win">${pct(chance, 0)}</b>`}</div>
+    <p class="nx-k">${esc(LABELS[METRIC])}</p>
+    <div class="nx-s"><span class="w">Win <b>${pct(o.win[mi], 2, z)}</b></span><span class="l">Loss <b>${pct(o.loss[mi], 2, z)}</b></span></div>`;
+  box.hidden = false;
 }
 
 // The race a team is really in: the bracket for a team that can make it,
@@ -254,14 +280,29 @@ function renderSlate() {
     return;
   }
   const shown = SHOW_ALL ? rows : rows.filter((x) => x.s.sig).slice(0, 30);
-  const list2 = shown.length ? shown : rows.slice(0, 12);
-  const top = Math.max(...list2.map((x) => Math.abs(x.s.d)), 1e-6);
+  // With nothing significant, the games likeliest to matter: a long shot's
+  // rare result rests on a handful of simulated seasons, so it is left out,
+  // and the rest go by swing times the spread of the result.
+  const open = (g) => g.ph != null && g.ph > 0.03 && g.ph < 0.97;
+  const weight = (x) => Math.abs(x.s.d) * Math.sqrt(x.g.ph * (1 - x.g.ph));
+  const list2 = shown.length ? shown
+    : rows.filter((x) => open(x.g) || x.g.home === TEAM.idx || x.g.away === TEAM.idx)
+      .sort((a, b) => weight(b) - weight(a)).slice(0, 8);
+  // Each game against the team's chance now: what it gains if the side to
+  // root for wins, what it loses if not, on one scale for the whole list.
+  const now = (TEAM.headline[m] || {}).p ?? 0;
+  const sides = (s) => {
+    const rootHome = s.d >= 0;
+    return { gain: (rootHome ? s.h : s.a) - now, loss: (rootHome ? s.a : s.h) - now };
+  };
+  const ext = Math.max(...list2.map((x) => { const v = sides(x.s); return Math.max(Math.abs(v.gain), Math.abs(v.loss)); }), 1e-6);
+  const w = (v) => `${(100 * Math.min(1, Math.abs(v) / ext)).toFixed(1)}%`;
   const byDay = new Map();
   for (const x of list2.sort((a, b) => a.g.day.localeCompare(b.g.day) || (Math.abs(b.s.d) - Math.abs(a.s.d)))) {
     if (!byDay.has(x.g.day)) byDay.set(x.g.day, []);
     byDay.get(x.g.day).push(x);
   }
-  let out = "";
+  let out = `<div class="torkey" aria-hidden="true"><span><i class="k-loss"></i>if they lose</span><span><i class="k-gain"></i>if they win</span></div>`;
   for (const [day, xs] of byDay) {
     out += `<h3 class="day">${esc(dayLabel(day))}</h3>`;
     for (const { g, s } of xs) {
@@ -270,12 +311,15 @@ function renderSlate() {
       const own = g.home === TEAM.idx || g.away === TEAM.idx;
       const pRoot = g.ph == null ? null : (rootHome ? g.ph : 1 - g.ph);
       const at = g.neutral ? "vs" : (rootHome ? "vs" : "at");
+      const v = sides(s);
       out += `<div class="game${s.sig ? "" : " weak"}${own ? " own" : ""}" data-game="${g.id}">
-        <div class="root">${linkHTML(root, 22)}</div>
-        <span class="wp">${pRoot == null ? "" : pct(pRoot, 0)}</span>
-        <div class="sw2"><b title="${esc(LABELS[m])} if ${esc(root.name)} wins: ${pct(rootHome ? s.h : s.a)}; if not: ${pct(rootHome ? s.a : s.h)}">${pts(Math.abs(s.d))}</b><span class="bar"><i style="width:${(100 * Math.abs(s.d) / top).toFixed(1)}%"></i></span></div>
-        <div class="other"><span class="at">${at}</span>${linkHTML(other, 18)}</div>
-        <span class="meta2" data-live="${g.id}">${esc(tipTime(g))}${g.tv ? " " + esc(g.tv) : ""}</span>
+        <div class="gm">
+          <div class="root">${linkHTML(root, 22)}${pRoot == null ? "" : `<span class="wp" title="Chance to win">${pct(pRoot, 0)}</span>`}</div>
+          <div class="other"><span class="at">${at}</span>${linkHTML(other, 18)}<span class="meta2" data-live="${g.id}">${esc(tipTime(g))}${g.tv ? " " + esc(g.tv) : ""}</span></div>
+        </div>
+        <div class="tor" title="${esc(LABELS[m])}: ${pct(now + v.gain)} if ${esc(root.name)} wins, ${pct(now + v.loss)} if not">
+          <em class="lo">${pts(v.loss)}</em><span class="tlose"><i style="width:${w(Math.min(0, v.loss))}"></i></span><span class="twin"><i style="width:${w(Math.max(0, v.gain))}"></i></span><em class="hi">${pts(v.gain)}</em>
+        </div>
       </div>`;
     }
   }
@@ -360,7 +404,6 @@ function renderLast() {
   }
   if (!rows.length) { box.hidden = true; return; }
   rows.sort((a, b) => (b.own - a.own) || (Math.abs(b.ch) - Math.abs(a.ch)));
-  const total = rows.reduce((t, r) => t + r.ch, 0);
   $("last-title").textContent = dayName(L.day);
   $("last-key").textContent = `${LABELS[m]}, ${pct(before, 2, SETTLED.has(m))} that morning`;
   $("last-list").innerHTML = rows.slice(0, 7).map(({ g, ch, own }) => {
@@ -559,6 +602,11 @@ async function teamPage() {
     return;
   }
   WEEK = STATE.window.includes(STATE.default_week) ? STATE.default_week : STATE.window[0];
+  {
+    const games = new Map(STATE.games.map((r) => [r[0], gameOf(r)]));
+    const has = (w) => TEAM.slate.games.some((r) => { const g = games.get(r.id); return g && g.week === w && g.status === 0; });
+    if (!has(WEEK)) WEEK = STATE.window.find(has) ?? WEEK;
+  }
   // Once the bracket is out, the seed, the record and the conference race are settled.
   if (STATE.bracket) ["seeds", "records", "race"].forEach((id) => { if ($(id)) $(id).hidden = true; });
   document.querySelectorAll(".step, .chip").forEach((b) => b.addEventListener("click", () => pickMetric(b.dataset.m)));
@@ -577,7 +625,15 @@ function markNav() {
   });
 }
 
+function localTimes() {
+  document.querySelectorAll("time[data-tip]").forEach((el) => {
+    const t = el.dataset.tip && new Date(el.dataset.tip);
+    if (t && !isNaN(t)) el.textContent += `, ${t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  localTimes();
   setupFind($("find"));
   setupFind($("hero-find"));
   markNav();

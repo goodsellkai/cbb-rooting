@@ -86,8 +86,11 @@ def stakes(lg, metric: str = "make_field") -> list[dict]:
         d = k1 / n1 - k2 / n2
         p = n1 / n
         places = 0.5 * np.abs(d).sum() * 2 * p * (1 - p)
-        top = np.argsort(-np.abs(d))[:4]
-        movers = [(int(lg.d1_idx[j]), 100 * float(d[j])) for j in top if abs(d[j]) >= 0.002]
+        col = {int(t): j for j, t in enumerate(lg.d1_idx)}
+        own = [col[t] for t in (g["away_idx"], g["home_idx"]) if t in col]
+        rest = [int(j) for j in np.argsort(-np.abs(d)) if int(j) not in own][:3]
+        movers = ([(int(lg.d1_idx[j]), 100 * float(d[j])) for j in own]
+                  + [(int(lg.d1_idx[j]), 100 * float(d[j])) for j in rest if abs(d[j]) >= 0.002])
         out.append({"game": g, "places": float(places), "movers": movers,
                     "p_home": p})
     out.sort(key=lambda s: -s["places"])

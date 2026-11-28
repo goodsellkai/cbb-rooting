@@ -356,7 +356,7 @@ function renderRecords() {
   const topF = Math.max(...rows.map((r) => r.f), 1e-6);
   box.innerHTML = `<div class="recrows">${rows.map((r) =>
     `<div class="recrow"><span>${r.w}-${games - r.w}</span><span class="rb" title="${pct(r.f)} of seasons end ${r.w}-${games - r.w}; ${esc(LABELS[METRIC])} then ${pct(r.p)}"><i style="width:${(100 * r.f / topF).toFixed(1)}%"></i><u style="width:${(100 * r.p * r.f / topF).toFixed(1)}%"></u></span><b>${pct(r.p, 2, SETTLED.has(METRIC))}</b></div>`).join("")}</div>
-    <p class="chart-note">Each regular-season record: the bar is how often it happens, the dark part how often it comes with ${esc(LABELS[METRIC].toLowerCase())}, and the number the chance given it.</p>`;
+    <p class="chart-note">Bar: how often each record happens. Dark: how often with ${esc(LABELS[METRIC].toLowerCase())}.</p>`;
 }
 
 function renderRace() {

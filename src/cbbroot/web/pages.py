@@ -239,7 +239,8 @@ def home_body(state, league, proj, stakes, n_sims, lastnight=None, movers=None) 
     rows = sorted(league, key=lambda r: -r["p"]["win_title"])[:10]
     top = max(r["p"]["win_title"] for r in rows) or 1
     title = "".join(
-        f'<li>{team_link(by[r["idx"]])}<span class="hb"><i style="width:{100 * r["p"]["win_title"] / top:.1f}%"></i></span>'
+        f'<li>{team_link(by[r["idx"]])}<span class="hb"><i style="width:{100 * r["p"]["win_title"] / top:.1f}%;'
+        f'--c:{e(by[r["idx"]].color or "#4e6a82")}"></i></span>'
         f'<b>{pct(r["p"]["win_title"])}</b></li>' for r in rows)
 
     # The next day with games: today's, or the first after it.
@@ -990,6 +991,22 @@ def heat(p, zero=False) -> str:
             f'{pct(p, 2, zero) if p > 0 else ""}</td>')
 
 
+def title_race(state, league, n: int = 10) -> str:
+    """Who wins it all, as one bar: each favourite's share in its colour,
+    the rest of the field after them."""
+    by = {t.idx: t for t in state.teams}
+    rows = sorted(league, key=lambda r: -r["p"]["win_title"])[:n]
+    rest = max(0.0, 1.0 - sum(r["p"]["win_title"] for r in rows))
+    segs = "".join(f'<i style="flex:{r["p"]["win_title"]:.4f};--c:{e(by[r["idx"]].color or "#4e6a82")}" '
+                   f'title="{e(r["team"])} {pct(r["p"]["win_title"])}"></i>' for r in rows)
+    segs += f'<i class="rest" style="flex:{rest:.4f}" title="Everyone else {pct(rest)}"></i>'
+    keys = "".join(f'<li>{team_link(by[r["idx"]], 1)}<b>{pct(r["p"]["win_title"])}</b></li>' for r in rows)
+    keys += f'<li class="rest"><span>Everyone else</span><b>{pct(rest)}</b></li>'
+    return (f'<section class="block"><div class="bh"><h2>Who wins it all</h2></div>'
+            f'<div class="trace" role="img" aria-label="Chance of winning the title">{segs}</div>'
+            f'<ol class="tkeys">{keys}</ol></section>')
+
+
 def predictions_body(state, proj, league, n_sims) -> str:
     by = {t.idx: t for t in state.teams}
     fixed = bool(proj.get("fixed"))
@@ -1044,6 +1061,7 @@ def predictions_body(state, proj, league, n_sims) -> str:
     return f"""<h1 class="ph">NCAA tournament predictions</h1>
 {updated_line(state, n_sims)}
 <p class="lead">{lead} {seed_note}</p>
+{title_race(state, league)}
 {upsets}
 <div class="tw"><table class="odds pred"><thead><tr><th class="num">Seed</th><th>Team</th>{head}</tr></thead>
 <tbody>{body}</tbody></table></div>"""

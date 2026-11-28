@@ -126,7 +126,7 @@ picture { display: contents; }
                  align-items: center; padding: 5px 0; border-bottom: 1px solid var(--steel-4); }
 .title-odds b { text-align: right; font-variant-numeric: tabular-nums; font-stretch: 82%; }
 .hb { height: 8px; background: transparent; }
-.hb i { display: block; height: 100%; background: var(--steel); border-radius: 0 2px 2px 0; }
+.hb i { display: block; height: 100%; background: var(--c, var(--steel)); border-radius: 0 2px 2px 0; }
 
 /* The week's games, ranked. */
 .stakes { list-style: none; margin: 0; padding: 0; counter-reset: s; }
@@ -694,3 +694,12 @@ a.ccard:hover { border-color: var(--steel-2); transform: translateY(-1px); }
   .flow li:not(:last-child)::after { display: none; }
   .ccard.big .cc-bids em { font-size: 32px; }
 }
+
+/* The title race as one bar, the favourites in their colours. */
+.trace { display: flex; height: 26px; border-radius: 8px; overflow: hidden; gap: 2px; }
+.trace i { display: block; min-width: 3px; background: var(--c, var(--steel)); }
+.trace i.rest { background: var(--steel-3); }
+.tkeys { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 22px; }
+.tkeys li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--steel-4); font-size: 14px; }
+.tkeys b { font-variant-numeric: tabular-nums; font-stretch: 85%; }
+.tkeys .rest span { color: var(--muted); }

@@ -484,10 +484,12 @@ async function minePanel() {
   const games = new Map(STATE.games.map((r) => [r[0], gameOf(r)]));
   const ahead = TEAM.slate.games.map((r) => ({ r, g: games.get(r.id) }))
     .filter((x) => x.g && x.g.status === 0 && x.g.day >= today);
-  const day = ahead.map((x) => x.g.day).sort()[0];
   const sm = TEAM.slate.metrics.includes(m) ? m : SWING_FALLBACK;
-  const list = ahead.filter((x) => x.g.day === day).map((x) => ({ ...x, s: swingFor(x.r, sm) }))
-    .filter((x) => x.s.sig || x.g.home === TEAM.idx || x.g.away === TEAM.idx)
+  // The first day with a game that matters to it: its own, or one to root for.
+  const worth = ahead.map((x) => ({ ...x, s: swingFor(x.r, sm) }))
+    .filter((x) => x.s.sig || x.g.home === TEAM.idx || x.g.away === TEAM.idx);
+  const day = worth.map((x) => x.g.day).sort()[0];
+  const list = worth.filter((x) => x.g.day === day)
     .sort((a, b) => ((b.g.home === TEAM.idx || b.g.away === TEAM.idx) - (a.g.home === TEAM.idx || a.g.away === TEAM.idx)) || (Math.abs(b.s.d) - Math.abs(a.s.d)))
     .slice(0, 4);
   const when = day ? (day === today ? "Today" : new Date(day + "T12:00:00").toLocaleDateString(undefined, { weekday: "long" })) : "";
@@ -498,7 +500,15 @@ async function minePanel() {
     const other = teamOf(own ? (g.home === TEAM.idx ? g.away : g.home) : (rootHome ? g.away : g.home));
     return `<li><span><span class="root">${esc(root.name)}</span> <span class="at">${own ? "vs" : "over"}</span> ${esc(other.name)}${tipTime(g) ? ` <span class="at">${esc(tipTime(g))}</span>` : ""}</span><b>${pts(Math.abs(sw.d))}</b></li>`;
   }).join("");
-  box.innerHTML = `<div class="mine-head">${logoHTML(t, 34)}<h2>${esc(t.name)}</h2>
+  // The band's colours: white text on a dark colour, dark on a light one.
+  const hex = (t.color || "#4e6a82").replace("#", "");
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [r, g2, b] = [0, 2, 4].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const lum = 0.2126 * r + 0.7152 * g2 + 0.0722 * b;
+  box.classList.add(1.05 / (lum + 0.05) >= (lum + 0.05) / 0.065 ? "on-dark" : "on-light");
+  box.style.setProperty("--team", `#${hex}`);
+  const crest = t.logo ? `<span class="pl"><img src="${esc(t.logo)}" alt="" width="34" height="34"></span>` : "";
+  box.innerHTML = `<div class="mine-head">${crest}<h2><a href="/team/${t.slug}/">${esc(t.name)}</a></h2>
       <span class="mine-p"><b>${pct(p, 2, SETTLED.has(m))}</b><span>${esc(LABELS[m])}${change ? `, ${change}` : ""}</span></span></div>
     ${items ? `<ol aria-label="${esc(when)}'s games to root for">${items}</ol>` : ""}
     <a class="mine-more" href="/team/${t.slug}/">${esc(t.name)}'s full guide</a>`;

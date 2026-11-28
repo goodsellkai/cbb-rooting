@@ -70,7 +70,9 @@ def game_row(g: dict) -> list:
     return [g["game_id"], g["day"], g["week"], g["home_idx"], g["away_idx"],
             int(bool(g["neutral"])), int(bool(g["conference_game"])), g["status"],
             g["home_points"], g["away_points"], kind,
-            round(g["pwin_home"], 4) if g["status"] == 0 and math.isfinite(g["pwin_home"]) else None,
+            # No game is certain: a chance rounded to 1 would print as 100%.
+            min(max(round(g["pwin_home"], 4), 0.0001), 0.9999)
+            if g["status"] == 0 and math.isfinite(g["pwin_home"]) else None,
             g["start_date"], g.get("broadcast") or "", int(bool(g.get("time_set", True)))]
 
 

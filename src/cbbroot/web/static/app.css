@@ -703,3 +703,7 @@ a.ccard:hover { border-color: var(--steel-2); transform: translateY(-1px); }
 .tkeys li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--steel-4); font-size: 14px; }
 .tkeys b { font-variant-numeric: tabular-nums; font-stretch: 85%; }
 .tkeys .rest span { color: var(--muted); }
+
+/* A week of games: each day under its heading. */
+.stakes li.dayh { display: block; padding: 18px 0 6px; border: 0; font-size: 15px; font-weight: 780; font-stretch: 82%; color: var(--ink); }
+.stakes li.dayh:first-child { padding-top: 4px; }

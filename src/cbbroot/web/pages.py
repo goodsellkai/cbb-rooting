@@ -348,7 +348,7 @@ def fan_chip(t, x: float, depth: int) -> str:
             f'<b>{abs(x):.1f}</b></a>')
 
 
-def stakes_list(state, stakes, depth: int, past: bool = False) -> str:
+def stakes_list(state, stakes, depth: int, past: bool = False, by_day: bool = False) -> str:
     """Games and what each is worth, as charts. Before a game: each side's
     gain from winning, a bar out from the centre, and the other teams riding
     on it under the side they want. After: the result, and who it moved."""
@@ -358,8 +358,17 @@ def stakes_list(state, stakes, depth: int, past: bool = False) -> str:
     items = ""
     top = max([abs(x) for s in stakes for i, x in s["movers"]
                if i in (s["game"]["home_idx"], s["game"]["away_idx"])] + [5.0])
+    if by_day:
+        # A week: each day under its heading, the biggest games first.
+        stakes = sorted(stakes, key=lambda s: (s["game"]["day"], -s["places"]))
+    day = None
     for s in stakes:
         g = s["game"]
+        if by_day and g["day"] != day:
+            day = g["day"]
+            d = dt.date.fromisoformat(day)
+            items += f'<li class="dayh">{d:%A}, {d:%B} {d.day}</li>'
+        when = "" if by_day else e(day_label(g))
         hi, ai = g["home_idx"], g["away_idx"]
         h, a = by[hi], by[ai]
         d = dict(s["movers"])
@@ -394,7 +403,7 @@ def stakes_list(state, stakes, depth: int, past: bool = False) -> str:
         bar = lambda v: f"{min(100.0, 100 * v / top):.1f}%"
         items += (
             f'<li class="bf"><div class="bf-when"><time data-tip="{e(g.get("start_date") or "")}">'
-            f'{e(day_label(g))}</time>{tv}</div>'
+            f'{when}</time>{tv}</div>'
             f'<div class="bf-a">{team_link(a, depth)}<span class="bf-p">{pct(1 - ph, 0)}</span></div>'
             f'<div class="bf-bars" title="Points of tournament odds a win is worth: {e(a.school)} '
             f'{sw_a:.1f}, {e(h.school)} {sw_h:.1f}">'
@@ -976,7 +985,7 @@ def this_week_body(state, stakes, n_sims) -> str:
     return f"""<h1 class="ph">This week's games</h1>
 {updated_line(state, n_sims)}
 <p class="lead">The week of {first:%B} {first.day}, the games that move the NCAA field most first.</p>
-{stakes_list(state, stakes, depth=1)}"""
+{stakes_list(state, stakes, depth=1, by_day=True)}"""
 
 
 ROUNDS = [("make_field", "Field"), ("reach_r32", "R32"), ("reach_s16", "Sweet 16"),

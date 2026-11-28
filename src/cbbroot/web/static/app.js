@@ -638,7 +638,9 @@ function markNav() {
 function localTimes() {
   document.querySelectorAll("time[data-tip]").forEach((el) => {
     const t = el.dataset.tip && new Date(el.dataset.tip);
-    if (t && !isNaN(t)) el.textContent += `, ${t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+    if (!t || isNaN(t)) return;
+    const time = t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    el.textContent = el.textContent.trim() ? `${el.textContent}, ${time}` : time;
   });
 }
 

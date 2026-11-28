@@ -127,6 +127,7 @@ def write_meta(out: Path, state, teams, league) -> None:
         f"User-agent: *\nAllow: /\nSitemap: {pages.SITE_URL}/sitemap.xml\n", encoding="utf-8")
     (out / "_headers").write_text(
         "/data/*\n  Cache-Control: public, max-age=600\n"
+        "/data/summary.json\n  Access-Control-Allow-Origin: *\n"
         "/team/*/calendar.ics\n  Content-Type: text/calendar; charset=utf-8\n"
         "  Cache-Control: public, max-age=3600\n"
         "/static/*\n  Cache-Control: public, max-age=31536000, immutable\n", encoding="utf-8")
@@ -148,6 +149,22 @@ def write_meta(out: Path, state, teams, league) -> None:
     for t in sorted(teams, key=lambda t: t.school):
         lines.append(f"- [{t.school}]({pages.SITE_URL}/team/{slug(t.school)}/): {t.conference}")
     (out / "llms.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_summary(out: Path, payload: dict, lg_rows: dict) -> None:
+    """Each team's address and its two headline chances, by ESPN's team id,
+    which a school keeps across sports. The football guide reads it to point
+    each of its teams at the same school's basketball page."""
+    cols = lg_rows["metrics"]
+    field, title = cols.index("make_field"), cols.index("win_title")
+    odds = {r[0]: r[1:] for r in lg_rows["rows"]}
+    teams = {}
+    for t in payload["teams"]:
+        p = odds.get(t["idx"])
+        if t.get("espn") and p:
+            teams[str(t["espn"])] = [t["slug"], round(p[field], 4), round(p[title], 4)]
+    _write(out / "data" / "summary.json",
+           {"site": pages.SITE_URL, "build": payload.get("build"), "teams": teams})
 
 
 def sitemap(urls) -> str:
@@ -387,4 +404,5 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
         pages.not_found_body(), "info", {**boot, "depth": 0}), encoding="utf-8")
 
     write_meta(out, state, teams, league)
+    write_summary(out, payload, lg_rows)
     (out / "sitemap.xml").write_text(sitemap(page_urls(out)), encoding="utf-8")

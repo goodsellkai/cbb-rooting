@@ -107,6 +107,14 @@ def test_each_team_has_a_calendar_to_subscribe_to(site):
     assert "webcal://" in page and "calendar.ics" in page
 
 
+def test_the_football_guide_can_read_each_school(site, season):
+    summary = json.loads((site / "data" / "summary.json").read_text())
+    t = season.d1_teams[0]
+    slug_, field, title = summary["teams"][t.espn_id]
+    assert slug_ == slug(t.school) and 0 <= title <= field <= 1
+    assert "/data/summary.json\n  Access-Control-Allow-Origin: *" in (site / "_headers").read_text()
+
+
 def test_the_payload_is_small(site):
     biggest = max(p.stat().st_size for p in (site / "data" / "team").glob("*.json"))
     assert biggest < 200_000

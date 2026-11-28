@@ -7,7 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A Monte Carlo men's college basketball simulator, the sibling of cfbroot. It
 plays the rest of the season 200,000 times, conference tournaments and NCAA
 tournament included, and tells a fan which games to root for, published as a
-static site at https://cbbroot.com. There is no server at runtime: a GitHub
+static site at https://cbb.cfbroot.com, named CBB Rooting Guide (the code and
+repository keep the name cbbroot). There is no server at runtime: a GitHub
 Actions build simulates the season, writes HTML and JSON, and uploads it to
 Cloudflare Pages.
 

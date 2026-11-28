@@ -1,9 +1,9 @@
-# cbbroot
+# CBB Rooting Guide
 
 Which college basketball games help your team reach the NCAA tournament, and
 by how much.
 
-**[cbbroot.com](https://cbbroot.com/)**
+**[cbb.cfbroot.com](https://cbb.cfbroot.com/)**
 
 The site simulates the rest of the season 200,000 times and reports, for every
 game in the next two weeks, how much each result moves your team's odds.

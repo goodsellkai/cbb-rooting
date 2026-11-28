@@ -68,7 +68,7 @@ def _base() -> tuple[Image.Image, ImageDraw.ImageDraw]:
     d.ellipse([60, H - 58, 96, H - 22], outline=RIM, width=4)
     d.line([60, H - 40, 96, H - 40], fill=RIM, width=3)
     d.line([78, H - 58, 78, H - 22], fill=RIM, width=3)
-    d.text((110, H - 40), "cbbroot.com", font=font(30, 72, 800), fill=INK, anchor="lm")
+    d.text((110, H - 40), "CBB Rooting Guide", font=font(30, 72, 800), fill=INK, anchor="lm")
     return img, d
 
 

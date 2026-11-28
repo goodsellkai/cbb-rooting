@@ -335,8 +335,9 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
     def info(rel, title, desc, body, extra=""):
         url = f"{pages.SITE_URL}/{rel}/" if rel else pages.SITE_URL + "/"
         depth = len(rel.split("/")) if rel else 0
+        ld = [pages.page_ld(title, desc, url)] + ([] if rel else [pages.website_ld()])
         write_page(out, rel, render(template, pages.head(title, desc, url, card=site_card,
-                                                         ld=[pages.page_ld(title, desc, url)]),
+                                                         ld=ld),
                                     body, "info" if rel else "home", {**boot, "depth": depth},
                                     extra))
 
@@ -367,7 +368,7 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
     info("conferences", "Every conference's race and automatic bid",
          "The 32 Division I conferences and the favourite to take each one's automatic bid.",
          pages.conferences_body(state, league))
-    info("how-it-works", "How cbbroot works: the model behind the odds",
+    info("how-it-works", f"How the {pages.SITE_NAME} works: the model behind the odds",
          "How the season is simulated, how the committee is modelled, and how a game's worth "
          "to your team is measured.", pages.method_body(state, n))
     samples = len(list((out / "data" / "season").glob("*.json")))

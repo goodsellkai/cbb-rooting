@@ -18,8 +18,11 @@ from urllib.parse import quote
 from .history import eastern_today
 from .payload import slug
 
-SITE_URL = (os.environ.get("CBBROOT_SITE_URL") or "https://cbbroot.com").rstrip("/")
-SITE_NAME = "cbbroot"
+SITE_URL = (os.environ.get("CBBROOT_SITE_URL") or "https://cbb.cfbroot.com").rstrip("/")
+SITE_NAME = "CBB Rooting Guide"
+# Other names the site goes by, for the site name Google shows.
+ALT_NAMES = ["College Basketball Rooting Guide", "cbbroot"]
+FOOTBALL = ("CFB Rooting Guide", "https://cfbroot.com/")
 # Where questions go: the privacy page.
 CONTACT = "goodsellkai@gmail.com"
 
@@ -166,6 +169,13 @@ def head(title: str, desc: str, url: str, ld: list | None = None, card: str | No
 <meta property="og:image" content="{e(card)}">
 <meta name="twitter:card" content="summary_large_image">
 {blocks}{ga_tag()}"""
+
+
+def website_ld() -> dict:
+    """The site's name, for the line above a search result. Google takes it
+    from the home page."""
+    return {"@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME,
+            "alternateName": ALT_NAMES, "url": SITE_URL + "/"}
 
 
 def page_ld(title: str, desc: str, url: str) -> dict:

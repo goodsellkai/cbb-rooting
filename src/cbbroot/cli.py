@@ -26,7 +26,7 @@ def cmd_export(args) -> None:
 def cmd_republish(args) -> None:
     import os
     from .web.republish import republish
-    republish(Path(args.out), args.source or os.environ.get("CBBROOT_SITE_URL") or "https://cbbroot.com")
+    republish(Path(args.out), args.source or os.environ.get("CBBROOT_SITE_URL") or "https://cbb.cfbroot.com")
 
 
 def cmd_render(args) -> None:

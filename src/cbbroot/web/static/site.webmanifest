@@ -1,6 +1,6 @@
 {
-  "name": "cbbroot",
-  "short_name": "cbbroot",
+  "name": "CBB Rooting Guide",
+  "short_name": "CBB Rooting",
   "description": "NCAA tournament odds for every college basketball team, and which games to root for this week.",
   "start_url": "/",
   "scope": "/",

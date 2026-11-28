@@ -190,7 +190,21 @@ conference's magic numbers. `cards.py` draws the share images with Pillow.
   lower bound until a full season of daily BPI is on hand.
 - **The look**: Mist (`#e9eef2`) and Steel (`#4e6a82`) are the two mild
   colours, and Rim orange (`#dd6519`) is the only accent, used for the side to
-  root for and the measure chosen. One self-hosted typeface, Archivo. The
-  bracket path on a team's page, from the conference tournament to the title
-  game, is the one thing meant to stand out. Keep it unless Kai asks for a
-  redesign.
+  root for and the measure chosen. One self-hosted typeface, Archivo. Keep it
+  unless Kai asks for a redesign.
+- **Charts, not sentences** (Kai, 2026-11-27: too much text, people have no
+  attention span). A team's page opens on a band in its own colour
+  (`pages.band_tone` picks white or dark text; the colour comes from the
+  scoreboard, since the power index has none) with a half court drawn faintly
+  across it (`--court`), its season as opponents' logos marked W or L, its next
+  game (`renderNext`), and its road through the bracket as a staircase. On the
+  band the chosen measure is a white tile underlined in rim, which reads on
+  any team's colour. The games to root for are a tornado about the team's
+  chance now: right, in rim, the gain if the side to root for wins; left, in
+  steel, the loss if not. The front page draws each game as a butterfly (each
+  side's gain from winning, the teams riding on it beneath as chips), last
+  night as results and chips of who moved, the biggest moves as bars, and the
+  bubble as a ladder either side of the cut line. A page's intro is one line.
+  Class names are global: `.bl` (a bracket line) once squashed the tornado's
+  left bars, and `.next` (the strip's upcoming games) once swelled into the
+  next-game box, so give anything new a name nothing else uses.

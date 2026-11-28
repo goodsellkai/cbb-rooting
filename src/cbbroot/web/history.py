@@ -60,7 +60,7 @@ def _read(url: str, tries: int = 3):
 
 def fetch(site: str, year: int, log=print) -> dict:
     """The published history, else the cached copy, else a new one."""
-    strict = bool(os.environ.get("CBBROOT_HISTORY_STRICT"))
+    strict = os.environ.get("CBBROOT_HISTORY_STRICT", "").strip() not in ("", "0", "false")
     try:
         hist = _read(f"{site.rstrip('/')}/data/history.json")
         if hist.get("year") == year and hist.get("metrics") == METRICS:

@@ -83,7 +83,7 @@ jobs:
           CBBROOT_GA_ID: ${{ vars.GA_ID }}
           # Stop rather than publish a history that lost its past, except on
           # a run asked to start one.
-          CBBROOT_HISTORY_STRICT: ${{ github.event.inputs.new_history == 'true' && '' || '1' }}
+          CBBROOT_HISTORY_STRICT: ${{ github.event.inputs.new_history == 'true' && '0' || '1' }}
         run: cbbroot export --out site --sims "${{ github.event.inputs.sims || '200000' }}"
 
       - name: Deploy

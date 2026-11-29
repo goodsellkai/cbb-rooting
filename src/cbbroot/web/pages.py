@@ -205,8 +205,27 @@ def faq_html(pairs) -> str:
     return f'<section class="faq"><h2>Questions</h2><dl>{items}</dl></section>'
 
 
+def to_eastern(t: dt.datetime) -> dt.datetime:
+    """A UTC time on the East Coast's clock: four hours back from the second
+    Sunday in March to the first in November, five otherwise."""
+    def sunday(month, nth):
+        d = dt.date(t.year, month, 1)
+        d += dt.timedelta(days=(6 - d.weekday()) % 7 + 7 * (nth - 1))
+        return dt.datetime(d.year, d.month, d.day, 7, tzinfo=dt.timezone.utc)
+    summer = sunday(3, 2) <= t < sunday(11, 1) - dt.timedelta(hours=1)
+    return t - dt.timedelta(hours=4 if summer else 5)
+
+
+def tip_eastern(g) -> str:
+    """A game's tip time, Eastern, or nothing while ESPN has none set."""
+    if not g.get("time_set") or not g.get("start_date"):
+        return ""
+    t = to_eastern(dt.datetime.fromisoformat(g["start_date"].replace("Z", "+00:00")))
+    return f"{t.hour % 12 or 12}:{t:%M} {'PM' if t.hour >= 12 else 'AM'} Eastern"
+
+
 def updated_line(state, n_sims: int) -> str:
-    now = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)
+    now = to_eastern(dt.datetime.now(dt.timezone.utc))
     hour = now.hour % 12 or 12
     return (f'<p class="stamp">Updated {now:%B} {now.day}, {hour}:{now:%M} '
             f'{"PM" if now.hour >= 12 else "AM"} Eastern, from {sims(n_sims)} simulated seasons.</p>')
@@ -281,7 +300,8 @@ def home_body(state, league, proj, stakes, n_sims, lastnight=None, movers=None) 
                     continue
                 now, ch = m["now"], m["change"]
                 lis += (f'<li>{team_link(t)}<span class="chg {"up" if ch > 0 else "down"}">{pts(ch)}</span>'
-                        f'<span class="mvt" aria-hidden="true"><i style="width:{100 * abs(ch) / biggest:.1f}%"></i></span>'
+                        f'<span class="mvt" aria-hidden="true" title="{e(t.school)}: {pct(now - ch)} to {pct(now)}">'
+                        f'<i style="width:{100 * abs(ch) / biggest:.1f}%"></i></span>'
                         f'<b>{pct(now)}</b></li>')
             return (f'<div class="mvcol {"up" if name == "Up" else "down"}"><h3>{name}</h3><ol>{lis}</ol></div>'
                     if lis else "")
@@ -343,8 +363,8 @@ def pts(x: float) -> str:
 
 def fan_chip(t, x: float, depth: int) -> str:
     """A team with something riding on a game, and how much."""
-    return (f'<a class="fan" href="{"../" * depth}team/{slug(t.school)}/" title="{e(t.school)}: '
-            f'{abs(x):.1f} points">{logo(t, 14)}<span>{e(t.abbreviation or t.school)}</span>'
+    return (f'<a class="fan" href="{"../" * depth}team/{slug(t.school)}/" '
+            f'data-note="{abs(x):.1f} points of its odds ride on this game">{logo(t, 14)}<span>{e(t.abbreviation or t.school)}</span>'
             f'<b>{abs(x):.1f}</b></a>')
 
 
@@ -404,13 +424,15 @@ def stakes_list(state, stakes, depth: int, past: bool = False, by_day: bool = Fa
         items += (
             f'<li class="bf"><div class="bf-when"><time data-tip="{e(g.get("start_date") or "")}">'
             f'{when}</time>{tv}</div>'
-            f'<div class="bf-a">{team_link(a, depth)}<span class="bf-p">{pct(1 - ph, 0)}</span></div>'
+            f'<div class="bf-a">{team_link(a, depth)}<span class="bf-p" title="{e(a.school)}: '
+            f'{pct(1 - ph)} to win">{pct(1 - ph, 0)}</span></div>'
             f'<div class="bf-bars" title="Points of tournament odds a win is worth: {e(a.school)} '
             f'{sw_a:.1f}, {e(h.school)} {sw_h:.1f}">'
             f'<span class="bf-l"><b>{sw_a:.1f}</b><i style="width:{bar(sw_a)}"></i></span>'
             f'<span class="bf-at">{at}</span>'
             f'<span class="bf-r"><i style="width:{bar(sw_h)}"></i><b>{sw_h:.1f}</b></span></div>'
-            f'<div class="bf-h">{team_link(h, depth)}<span class="bf-p">{pct(ph, 0)}</span></div>'
+            f'<div class="bf-h">{team_link(h, depth)}<span class="bf-p" title="{e(h.school)}: '
+            f'{pct(ph)} to win">{pct(ph, 0)}</span></div>'
             f'<div class="bf-fa">{"".join(fans[ai][:2])}</div><div class="bf-fh">{"".join(fans[hi][:2])}</div>'
             f'</li>')
     key = ("" if past else
@@ -448,7 +470,8 @@ def bubble_strip(state, proj, league, depth: int, seeds: dict | None = None) -> 
             for t in ts:
                 p = odds.get(t) or 0.0
                 out += (f'<li><span class="lnm">{team_link(by[t], depth)}{tag(t)}</span>'
-                        f'<span class="lb"><i style="width:{100 * p:.1f}%">'
+                        f'<span class="lb" title="{e(by[t].school)} makes the field in {pct(p)} of seasons">'
+                        f'<i style="width:{100 * p:.1f}%">'
                         f'</i></span><b>{pct(p)}</b></li>')
         return out
     return (f'<div class="ladder"><ol class="lin">{side([("Last four byes", proj["last_byes"]), ("Last four in", proj["last_in"])])}</ol>'
@@ -523,7 +546,7 @@ def conference_grid(state, league, depth: int) -> str:
 
 # Team pages
 
-def team_head(state, team, payload, card=None) -> str:
+def team_head(state, team, payload, card=None, proj=None) -> str:
     h = payload["headline"]
     w, l, cw, cl = record(state, team.idx)
     url = f"{SITE_URL}/team/{slug(team.school)}/"
@@ -551,7 +574,7 @@ def team_head(state, team, payload, card=None) -> str:
         page, crumbs([(SITE_NAME, SITE_URL + "/"),
                       (team.conference, f"{SITE_URL}/conference/{slug(team.conference)}/"),
                       (team.school, url)]),
-        faq_ld(team_questions(state, team, payload, plain=True))])
+        faq_ld(team_questions(state, team, payload, plain=True, proj=proj))])
 
 
 def bracket_path(h, conference: str = "") -> str:
@@ -683,7 +706,7 @@ def calendar_links(team) -> str:
             f'<a href="https://{feed}">the file</a></p>')
 
 
-def team_questions(state, team, payload, plain=False):
+def team_questions(state, team, payload, plain=False, proj=None):
     h = payload["headline"]
     school = team.school
     w, l, cw, cl = record(state, team.idx)
@@ -694,12 +717,21 @@ def team_questions(state, team, payload, plain=False):
             f"of {sims(payload['n_sims'])} simulated seasons: {pct(h['win_conf_tourney']['p'])} "
             f"by winning the {e(team.conference)} tournament and {pct(h['at_large']['p'])} on an "
             f"at-large bid.")]
+    where = projected_text(state, team, proj)
+    if where:
+        out.append((f"Where is {school} in bracketology right now?", where))
+    when = next_tip_text(state, team)
+    if when:
+        out.append((f"When does {school} play next?", when))
     nxt = next_game_text(state, team, payload)
     if nxt:
         out.append((f"What does {school} need to make the NCAA tournament?", nxt))
+    root = rooting_text(state, team, payload)
+    if root:
+        out.append((f"Who should {school} fans root for this week?", root))
     if best and h["make_field"]["p"] >= 0.05:
         out.append((f"What seed will {school} get?",
-                    f"Its likeliest line is the {ordinal(best)} seed, in "
+                    f"Its likeliest line is a {best} seed, in "
                     f"{pct(lines[best])} of seasons. It is a top-4 seed in "
                     f"{pct(h['top4_seed']['p'])} and a 1 seed in {pct(h['one_seed']['p'])}."))
     out.append((f"Can {school} win the {team.conference} regular season?",
@@ -715,6 +747,8 @@ def team_questions(state, team, payload, plain=False):
         out.append((f"What are {school}'s national championship odds?",
                     f"{e(school)} wins the national title in {pct(h['win_title']['p'])} of "
                     f"{sims(payload['n_sims'])} simulated seasons."))
+    last = record_text(state, team)
+    out.append((f"What is {school}'s record this season?", last))
     out.append((f"How are {school}'s odds worked out?",
                 f"The rest of the season is played out {sims(payload['n_sims'])} times from "
                 f"ESPN's BPI ratings. Each simulated season is judged the way the committee "
@@ -724,6 +758,111 @@ def team_questions(state, team, payload, plain=False):
         import re
         out = [(q, re.sub(r"<[^>]+>", "", a)) for q, a in out]
     return out
+
+
+def projected_text(state, team, proj) -> str:
+    """Where the team sits in the field if the season ended today."""
+    if not proj or proj.get("fixed") or not team.eligible:
+        return ""
+    en = next((x for x in proj["entries"] if x["idx"] == team.idx), None)
+    if en:
+        bid = (f"the {e(team.conference)}'s automatic bid as its leader" if en["bid"] == "auto"
+               else "an at-large bid")
+        opening = ", playing in the opening round" if en["opening"] else ""
+        return (f"If the season ended today, {e(team.school)} would be a {en['line']} seed, "
+                f"No. {en['overall']} on the seed list, with {bid}{opening}. "
+                f"<a href=\"../../bracketology/\">The whole projected bracket</a>.")
+    if team.idx in proj["first_out"]:
+        spot = "It is among the first four teams out."
+    elif team.idx in proj["next_out"]:
+        spot = "It is among the next four out."
+    else:
+        spot = ""
+    return f"It would not be in the field if the season ended today. {spot}".strip()
+
+
+def next_tip_text(state, team) -> str:
+    """The team's next game: when, where, on what, and its chance."""
+    games = sorted((g for g in state.games if g["status"] == 0
+                    and team.idx in (g["home_idx"], g["away_idx"])),
+                   key=lambda g: g.get("start_date") or g["day"])
+    if not games:
+        return ""
+    g = games[0]
+    home = g["home_idx"] == team.idx
+    opp = state.teams[g["away_idx"] if home else g["home_idx"]]
+    d = dt.date.fromisoformat(g["day"])
+    if g["neutral"]:
+        vs = f"plays {e(opp.school)} on a neutral court"
+    elif home:
+        vs = f"hosts {e(opp.school)}"
+    else:
+        vs = f"plays at {e(opp.school)}"
+    tip = tip_eastern(g)
+    tv = f" on {e(g['broadcast'])}" if g.get("broadcast") else ""
+    ph = g.get("pwin_home")
+    chance = ""
+    if ph is not None and ph == ph:
+        chance = f" Its chance of winning is {pct(ph if home else 1 - ph, 0)}."
+    return (f"{e(team.school)} {vs} on {d:%A, %B} {d.day}{f' at {tip}' if tip else ''}{tv}."
+            f"{chance}")
+
+
+def rooting_text(state, team, payload) -> str:
+    """This week's three games worth most to the team, the side to root for first."""
+    h = payload["headline"]
+    slate = payload.get("slate") or {}
+    mets = slate.get("metrics") or []
+    in_play = lambda m: 0.02 < h[m]["p"] < 0.98
+    m = next((m for m in ("make_field", "top4_seed", "one_seed", "win_title")
+              if m in mets and in_play(m)), None)
+    if not m:
+        return ""
+    k = mets.index(m)
+    games = {g["game_id"]: g for g in state.games}
+    week = state.default_week()
+    picks = []
+    for r in slate.get("games", []):
+        g = games.get(r["id"])
+        if (not g or g["status"] != 0 or g["week"] != week
+                or team.idx in (g["home_idx"], g["away_idx"])
+                or r["h"][k] is None or r["a"][k] is None):
+            continue
+        d = r["h"][k] - r["a"][k]
+        if abs(d) >= 0.0005:
+            picks.append((abs(d), g, d))
+    if not picks:
+        return ""
+    picks.sort(key=lambda x: -x[0])
+    parts = []
+    for size, g, d in picks[:3]:
+        root, other = ((g["home_idx"], g["away_idx"]) if d > 0 else (g["away_idx"], g["home_idx"]))
+        parts.append(f"{e(state.teams[root].school)} over {e(state.teams[other].school)} "
+                     f"({100 * size:.2f} points)")
+    words = {"make_field": "its chance of making the field", "top4_seed": "its chance of a top-4 seed",
+             "one_seed": "its chance of a 1 seed", "win_title": "its title odds"}
+    joined = ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
+    return (f"Root for {joined}. Those results move {words[m]} the most this week, and the "
+            f"guide above has every game.")
+
+
+def record_text(state, team) -> str:
+    w, l, cw, cl = record(state, team.idx)
+    played = sorted((g for g in state.games if g["status"] != 0
+                     and team.idx in (g["home_idx"], g["away_idx"])),
+                    key=lambda g: g.get("start_date") or g["day"])
+    text = f"{e(team.school)} is {w}-{l}, {cw}-{cl} in the {e(team.conference)}."
+    if played:
+        g = played[-1]
+        home = g["home_idx"] == team.idx
+        opp = state.teams[g["away_idx"] if home else g["home_idx"]]
+        won = home == (g["status"] == 1)
+        us, them = ((g["home_points"], g["away_points"]) if home else (g["away_points"], g["home_points"]))
+        d = dt.date.fromisoformat(g["day"])
+        an = "an" if str(us)[0] == "8" or us in (11, 18) else "a"
+        text += (f" Its last game was {an} {us}-{them} {'win' if won else 'loss'} "
+                 f"{'against' if home or g['neutral'] else 'at'} {e(opp.school)} on {d:%B} {d.day}.")
+    return text
 
 
 def next_game_text(state, team, payload) -> str:
@@ -751,7 +890,7 @@ def next_game_text(state, team, payload) -> str:
     return ""
 
 
-def team_writeup(state, team, payload) -> str:
+def team_writeup(state, team, payload, proj=None) -> str:
     """The written page, under the app, which is what a crawler reads."""
     h = payload["headline"]
     w, l, cw, cl = record(state, team.idx)
@@ -776,13 +915,13 @@ def team_writeup(state, team, payload) -> str:
 national title in {pct(h['win_title']['p'])}, with {payload['expected_wins']:.1f} regular-season wins
 projected.</p>
 {so_far}
-{faq_html(team_questions(state, team, payload))}
+{faq_html(team_questions(state, team, payload, proj=proj))}
 </section>"""
 
 
 # Conference pages
 
-def conference_head(state, conf, rows, n_sims) -> str:
+def conference_head(state, conf, rows, n_sims, faq=None) -> str:
     url = f"{SITE_URL}/conference/{slug(conf.name)}/"
     title = (f"{conf.name} tournament {state.year}: bracket, seeding and odds to win the "
              f"automatic bid")
@@ -791,9 +930,9 @@ def conference_head(state, conf, rows, n_sims) -> str:
     desc = (f"{lead}Every {conf.name} team's chance to win the regular season and the "
             f"tournament and to make the NCAA field, from {sims(n_sims)} simulated seasons.")
     page = page_ld(title, desc, url)
-    return head(title, desc, url, ld=[page, crumbs([(SITE_NAME, SITE_URL + "/"),
-                                                    ("Conferences", SITE_URL + "/conferences/"),
-                                                    (conf.name, url)])])
+    ld = [page, crumbs([(SITE_NAME, SITE_URL + "/"), ("Conferences", SITE_URL + "/conferences/"),
+                        (conf.name, url)])]
+    return head(title, desc, url, ld=ld + ([faq_ld(faq)] if faq else []))
 
 
 def format_text(conf) -> str:
@@ -932,7 +1071,9 @@ def region_pods(state, proj, league, rg: int, fixed: bool, moves: dict) -> str:
         mv = moves.get(slug(t.school))
         return (f'<span class="{cls}" style="--tc:{band_tone(t.color)[0]}">'
                 f'<a href="../team/{slug(t.school)}/">{logo(t, 20)}<span class="nm">{e(t.school)}</span></a>'
-                f'{seed_move(mv)}<b>{pct(odds.get(entry["idx"], {}).get(measure))}</b></span>')
+                f'{seed_move(mv)}<b title="{e(t.school)}: {"wins its first game" if fixed else "makes the field"} '
+                f'in {pct(odds.get(entry["idx"], {}).get(measure))} of seasons">'
+                f'{pct(odds.get(entry["idx"], {}).get(measure))}</b></span>')
 
     pods = ""
     for k in range(0, 16, 2):
@@ -1094,10 +1235,11 @@ ROUNDS = [("make_field", "Field"), ("reach_r32", "R32"), ("reach_s16", "Sweet 16
           ("win_title", "Title")]
 
 
-def heat(p, zero=False) -> str:
+def heat(p, zero=False, tip: str = "") -> str:
     """A chance as a number on a cell shaded by it."""
     p = float(p or 0.0)
-    return (f'<td class="num hc" style="--h:{min(1.0, p) * 100:.0f}%">'
+    tip = f' title="{e(tip)}"' if tip else ""
+    return (f'<td class="num hc" style="--h:{min(1.0, p) * 100:.0f}%"{tip}>'
             f'{pct(p, 2, zero) if p > 0 else ""}</td>')
 
 
@@ -1141,7 +1283,8 @@ def predictions_body(state, proj, league, n_sims) -> str:
         where = (f' <span class="dim">{e(names[region[r["idx"]]])}</span>'
                  if fixed and names and r["idx"] in region else "")
         body += (f'<tr><td class="num">{s or ""}</td><td>{team_link(t, 1)}{where}</td>'
-                 + "".join(heat(r["p"][m]) for m, _ in cols) + "</tr>")
+                 + "".join(heat(r["p"][m], tip=f"{t.school}, {label}: {pct(r['p'][m])}")
+                           for m, label in cols) + "</tr>")
     seed_note = ("" if fixed else "Seeds are the field if the season ended today.")
     lead = ("Every team left and its chance to reach each round." if fixed else
             "Every contender's chance to reach each round of the NCAA tournament.")

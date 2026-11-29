@@ -46,6 +46,8 @@ class Params:
     wab_points: float = 0.0
     committee_sd: float = 0.0
     field_size: int = 76
+    opening_auto: int = 12
+    opening_at_large: int = 12
 
 
 KINDS = {0: "reg", 1: "conf_tourney", 2: "ncaa"}

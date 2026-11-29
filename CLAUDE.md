@@ -160,9 +160,27 @@ conference's magic numbers. `cards.py` draws the share images with Pillow.
   otherwise.
 - **Analytics is off until a build has an id.** `CBBROOT_GA_ID` (the
   repository variable `GA_ID`) writes Google Analytics into every head,
-  cookieless where consent would be needed. Opening a page with `?me` stops
+  cookieless where consent would be needed. Since 2026-11-29 it is cfbroot's
+  own id, so both guides count in one property and a reader who crosses from
+  one to the other stays one user; reports tell them apart by hostname.
+  Opening a page with `?me` stops
   that browser being counted; `?me=off` undoes it. `app.js` sends
   `pick_team` and `switch_measure`, `season.js` sends `new_season`.
+- **Hover works as on the football guide.** Any link to `/team/<slug>/`, on any
+  page, opens a card (`setupHover` in app.js): record, AP rank, odds, the last
+  five results and the next three games with win chances, from `state.json` and
+  `league.json`, fetched on the first hover. Anything else with a `title` shows
+  it at once in `#ctip`; the title moves to `data-tt` so the browser's own tip
+  does not show as well. A fan chip's `data-note` is a line on its card. On a
+  touch screen a tap on a chart shows its tip and a team link stays a link.
+- **Every page ends on questions,** worded as searches and answered from the
+  build's numbers: a team's in `pages.team_questions` (where it sits in the
+  projection, when it plays next, who to root for this week, its record), every
+  other page's in `web/questions.py`, each with FAQ structured data.
+- **The bracketology page keeps seed moves.** Each build records the projected
+  seed line of every team in the field in `history.json` under `seeds` (ten
+  days kept), and Bracketology and the cut line mark each team's move since the
+  last day before today's.
 - **Thirteen measures.** The bracket path is every round: the field, the
   round of 32, the Sweet 16, the Elite Eight, the Final Four, the title game
   and the title. Seeding and the conference race are chips under it. Every
@@ -190,8 +208,10 @@ conference's magic numbers. `cards.py` draws the share images with Pillow.
   lower bound until a full season of daily BPI is on hand.
 - **The look**: Mist (`#e9eef2`) and Steel (`#4e6a82`) are the two mild
   colours, and Rim orange (`#dd6519`) is the only accent, used for the side to
-  root for and the measure chosen. One self-hosted typeface, Archivo. Keep it
-  unless Kai asks for a redesign.
+  root for and the measure chosen. One self-hosted typeface, Archivo. The mark is a rim-orange
+  basketball tilted on a deep steel tile (`static/icon.svg`; `tools/icons.py` draws
+  the PNGs and the favicon from the same shapes). Keep it unless Kai asks for a
+  redesign.
 - **Charts, not sentences** (Kai, 2026-11-27: too much text, people have no
   attention span). A team's page opens on a band in its own colour
   (`pages.band_tone` picks white or dark text; the colour comes from the

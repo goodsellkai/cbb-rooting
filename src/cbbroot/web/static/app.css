@@ -68,7 +68,7 @@ h1, h2, h3 { margin: 0; font-stretch: 78%; letter-spacing: -0.01em; }
 .top { background: var(--paper); border-bottom: 1px solid var(--steel-3); position: sticky; top: 0; z-index: 20; }
 .top-in { max-width: var(--page); margin: 0 auto; padding: 0 var(--gutter); height: 58px;
           display: flex; align-items: center; gap: 22px; }
-.brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+.brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; white-space: nowrap; flex: none;
          font-weight: 800; font-size: 19px; font-stretch: 72%; letter-spacing: 0.01em; }
 .find { position: relative; flex: 0 1 260px; }
 .find-input { width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--steel-3);
@@ -444,10 +444,16 @@ table.odds { width: 100%; border-collapse: collapse; font-size: 14.5px; }
   .sw { display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .movers { grid-template-columns: minmax(0, 1fr); gap: 18px; }
 }
+/* Below this the pages take a row of their own under the brand and search. */
+@media (max-width: 1140px) {
+  .top-in { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 0; gap: 10px 14px; }
+  .find { flex: 1 1 120px; min-width: 0; max-width: 420px; }
+  .nav { order: 3; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 10px; width: calc(100% + 2 * var(--gutter));
+         overflow-x: auto; gap: 16px; }
+}
 @media (max-width: 760px) {
   :root { --gutter: 16px; }
-  .top-in { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 0; gap: 10px 14px; }
-  .find { flex: 1 1 120px; min-width: 0; }
+  .find { max-width: none; }
   .brand { font-size: 17px; gap: 7px; }
   .nav { order: 3; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 10px; width: calc(100% + 2 * var(--gutter));
          overflow-x: auto; gap: 16px; }
@@ -777,3 +783,62 @@ a.ccard:hover { border-color: var(--steel-2); transform: translateY(-1px); }
   .bidrow .bidlogos { grid-column: 1 / -1; grid-row: 2; }
 }
 .lnm { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+/* Hover, as on the football guide: a team card on every team link, an
+   instant tip on anything with a title, and the row under the pointer
+   washed. The wash runs 8px past the row by shadow, so nothing moves. */
+:root { --hov: color-mix(in srgb, var(--steel-4) 75%, transparent); }
+.stakes li.bf, .stakes li.res, .game, .needs-row, .title-odds li, .mvcol li, .ladder li, .tkeys li,
+.bidrow li, .recrow, .teams li, .pt { transition: background-color .12s; }
+.stakes li.bf:hover, .stakes li.res:hover, .game:hover, .needs-row:hover, .title-odds li:hover, .mvcol li:hover,
+.ladder li:not(.grp):hover, .tkeys li:hover, .bidrow li:hover, .recrow:hover, .teams li:hover {
+  background: var(--hov); box-shadow: -8px 0 0 var(--hov), 8px 0 0 var(--hov); }
+.odds tbody tr:hover td { background: var(--hov); }
+.pt:hover { background: var(--hov); }
+.trace i, .cc-bar i, .seedbars .sb i { transition: opacity .15s; }
+.trace:hover i:not(:hover), .cc-bar:hover i:not(:hover), .seedbars:hover .sb:not(:hover) i { opacity: .45; }
+.strip li .pl { transition: transform .15s; }
+.strip li:hover .pl { transform: translateY(-2px); }
+.bidlogos a { transition: transform .15s, border-color .15s; }
+.bidlogos a:hover { transform: translateY(-2px); border-color: var(--steel-2); }
+.one1 { transition: transform .15s, box-shadow .15s; }
+.one1:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px var(--tc); }
+.hxl { stroke: var(--steel-2); stroke-dasharray: 3 3; }
+.hxt { font-size: 10.5px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.histsvg { cursor: crosshair; }
+
+.tcard { position: fixed; z-index: 60; width: 300px; max-width: calc(100vw - 16px); background: var(--paper);
+         border: 1px solid var(--steel-3); border-radius: 8px; overflow: hidden; pointer-events: none;
+         box-shadow: 0 14px 34px -14px rgba(20, 32, 42, .45); font-size: 13px; padding-bottom: 8px; }
+.tc-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 9px; border-top: 4px solid var(--tc); }
+.tc-head .lg { flex: none; }
+.tc-name { display: block; font-size: 16px; font-weight: 800; font-stretch: 88%; line-height: 1.15; }
+.tc-rk { font-size: 12px; font-weight: 700; color: var(--muted); margin-left: 7px; font-variant-numeric: tabular-nums; font-stretch: 90%; }
+.tc-sub { display: block; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tc-note { margin: 0 12px 8px; padding: 5px 8px; border-radius: 5px; background: var(--rim-soft); color: var(--rim-ink);
+           font-size: 12.5px; font-weight: 650; }
+.tc-odds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 12px 9px;
+           border-bottom: 1px solid var(--steel-4); }
+.tc-odds span { display: grid; gap: 1px; min-width: 0; }
+.tc-odds b { font-size: 15px; font-weight: 800; font-stretch: 80%; font-variant-numeric: tabular-nums; }
+.tc-odds em { font-style: normal; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.tc-odds i { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: var(--steel-4); overflow: hidden; }
+.tc-odds u { display: block; height: 100%; background: var(--steel); }
+.tc-none { margin: 0 12px 8px; color: var(--muted); }
+.tcard h4 { margin: 8px 12px 2px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.tc-list { list-style: none; margin: 0; padding: 0 12px; }
+.tc-list li { display: flex; align-items: center; gap: 7px; padding: 2px 0; white-space: nowrap; }
+.tc-r { width: 1em; font-weight: 800; }
+.tc-r.l { color: var(--muted); font-weight: 600; }
+.tc-s, .tc-d { min-width: 3.4em; font-variant-numeric: tabular-nums; font-stretch: 85%; }
+.tc-d { color: var(--muted); }
+.tc-at { width: 1.2em; color: var(--muted); font-size: 12px; }
+.tc-o { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tc-p { color: var(--muted); font-variant-numeric: tabular-nums; font-stretch: 85%; }
+
+.ctip { position: fixed; z-index: 61; max-width: 280px; padding: 6px 9px; border-radius: 6px; pointer-events: none;
+        background: var(--ink); color: var(--mist); font-size: 12.5px; line-height: 1.35;
+        box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .45); }
+@media (prefers-reduced-motion: reduce) {
+  .one1, .bidlogos a, .strip li .pl, .trace i, .cc-bar i { transition: none; }
+}

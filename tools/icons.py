@@ -1,38 +1,56 @@
-"""Draw the site mark: a rim-orange ball on a steel tile, the same as
-static/icon.svg.
+"""Draw the site mark: a rim-orange basketball on a deep steel tile, tilted
+like the football on cfbroot's, the same as static/icon.svg.
 
 Run ``python tools/icons.py`` to rewrite every icon the pages ask for. Each
 PNG is drawn at eight times its size and shrunk, so edges stay clean. A
 maskable icon is cropped to a circle by the phone, so the ball shrinks to
 stay inside the middle and the tile runs to the edges.
 """
+import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 OUT = Path(__file__).resolve().parents[1] / "src" / "cbbroot" / "web" / "static"
-STEEL = (0x4e, 0x6a, 0x82)
+TILE = (0x23, 0x3a, 0x4e)
 RIM = (0xdd, 0x65, 0x19)
+TILT = math.radians(-24)
+# The seams on a ball of radius 23.5 in a 64 tile, as in icon.svg.
+R = 23.5
+SEAMS = [[(-25, 0), (25, 0)], [(0, -25), (0, 25)]]
+for side in (-1, 1):
+    a, q, b = (side * 15.2, -18.4), (side * 4.5, 0.0), (side * 15.2, 18.4)
+    SEAMS.append([((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * q[0] + t * t * b[0],
+                   (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * q[1] + t * t * b[1])
+                  for t in (i / 40 for i in range(41))])
 
 
 def mark(size: int, maskable: bool = False) -> Image.Image:
     k = 8
     s = size * k
+    u = s / 64                                # one unit of the SVG's 64
+    scale = 0.78 if maskable else 1.0
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     if maskable:
-        d.rectangle([0, 0, s, s], fill=STEEL)
+        d.rectangle([0, 0, s, s], fill=TILE)
     else:
-        d.rounded_rectangle([0, 0, s - 1, s - 1], radius=s * 7 / 32, fill=STEEL)
-    scale = 0.8 if maskable else 1.0
+        d.rounded_rectangle([0, 0, s - 1, s - 1], radius=14 * u, fill=TILE)
     c = s / 2
-    r = s * 9.5 / 32 * scale
-    w = max(k, round(s * 2.6 / 32 * scale))
-    d.ellipse([c - r, c - r, c + r, c + r], outline=RIM, width=w)
-    lw = max(k, round(s * 2.0 / 32 * scale))
-    d.line([c - r, c, c + r, c], fill=RIM, width=lw)
-    d.line([c, c - r, c, c + r], fill=RIM, width=lw)
-    return img.resize((size, size), Image.LANCZOS)
+    r = R * u * scale
+    ball = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(ball).ellipse([c - r, c - r, c + r, c + r], fill=255)
+    seams = Image.new("L", (s, s), 0)
+    sd = ImageDraw.Draw(seams)
+    w = round(3.2 * u * scale)
+    cos, sin = math.cos(TILT), math.sin(TILT)
+    for line in SEAMS:
+        pts = [(c + u * scale * (x * cos - y * sin), c + u * scale * (x * sin + y * cos)) for x, y in line]
+        sd.line(pts, fill=255, width=w, joint="curve")
+        for p in (pts[0], pts[-1]):
+            sd.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=255)
+    img.paste(RIM, mask=ImageChops.subtract(ball, seams))
+    return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def main() -> None:

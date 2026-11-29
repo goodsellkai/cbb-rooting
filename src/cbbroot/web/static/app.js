@@ -448,6 +448,18 @@ function renderHist() {
   $("hist-chart").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" class="histsvg" role="img" aria-label="${esc(LABELS[m])} by day this season, now ${pct(last.y)}">
     ${grid}<path d="${path}" class="hl"/><circle cx="${X(last.x).toFixed(1)}" cy="${Y(last.y).toFixed(1)}" r="3.5" class="hd"/>
     <text x="${L}" y="${Hh - 6}" class="ht">${fmt(pts2[0].day)}</text><text x="${W - R}" y="${Hh - 6}" text-anchor="end" class="ht">${fmt(last.day)}</text></svg>`;
+  const svg = $("hist-chart").querySelector("svg");
+  const mark = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  svg.appendChild(mark);
+  svg.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect();
+    const vx = (e.clientX - r.left) * W / r.width;
+    const p = pts2.reduce((a, b) => (Math.abs(X(b.x) - vx) < Math.abs(X(a.x) - vx) ? b : a));
+    const x = X(p.x).toFixed(1), y = Y(p.y).toFixed(1), right = X(p.x) > W / 2;
+    mark.innerHTML = `<line x1="${x}" x2="${x}" y1="${T}" y2="${Hh - B}" class="hxl"/><circle cx="${x}" cy="${y}" r="3.5" class="hd"/>
+      <text x="${right ? +x - 6 : +x + 6}" y="${T + 8}" text-anchor="${right ? "end" : "start"}" class="hxt">${fmt(p.day)}: ${pct(p.y)}</text>`;
+  });
+  svg.addEventListener("pointerleave", () => { mark.innerHTML = ""; });
   box.hidden = false;
 }
 
@@ -644,8 +656,239 @@ function localTimes() {
   });
 }
 
+// Hover. Any team link on any page opens a card with the team's season and
+// its odds; anything else with a title shows it at once in the same style.
+// Team links are known by their address, so no page has to mark them.
+
+let ODDS = null, oddsPromise = null;
+function loadOdds() {
+  oddsPromise = oddsPromise || getJSON("/data/league.json").then((l) => {
+    ODDS = new Map(l.rows.map((r) => [r[0], Object.fromEntries(l.metrics.map((m, i) => [m, r[i + 1]]))]));
+    return ODDS;
+  });
+  return oddsPromise;
+}
+let BY_SLUG = null, GAMES_OF = null;
+function teamIndex() {
+  if (BY_SLUG) return;
+  BY_SLUG = new Map(STATE.teams.map((t) => [t.slug, t]));
+  GAMES_OF = new Map();
+  for (const r of STATE.games) {
+    const g = gameOf(r);
+    for (const i of [g.home, g.away]) {
+      if (!GAMES_OF.has(i)) GAMES_OF.set(i, []);
+      GAMES_OF.get(i).push(g);
+    }
+  }
+  for (const list of GAMES_OF.values()) list.sort((a, b) => (a.start || a.day).localeCompare(b.start || b.day));
+}
+function slugOfLink(a) {
+  if (!a || !a.pathname || a.closest("#tcard")) return null;
+  const m = a.pathname.match(/^\/team\/([a-z0-9-]+)\/$/);
+  return m ? m[1] : null;
+}
+
+function cardHTML(t, note) {
+  const games = GAMES_OF.get(t.idx) || [];
+  let w = 0, l = 0, cw = 0, cl = 0;
+  const played = [], ahead = [];
+  for (const g of games) {
+    if (g.status === 0) { ahead.push(g); continue; }
+    played.push(g);
+    if (g.kind !== 0) continue;
+    const won = (g.home === t.idx) === (g.status === 1);
+    won ? w++ : l++;
+    if (g.conf) won ? cw++ : cl++;
+  }
+  const where = (g) => (g.neutral ? "vs" : g.home === t.idx ? "vs" : "at");
+  const results = played.slice(-5).map((g) => {
+    const home = g.home === t.idx;
+    const us = home ? g.hp : g.ap, them = home ? g.ap : g.hp;
+    const won = home === (g.status === 1);
+    const o = teamOf(home ? g.away : g.home);
+    return `<li><b class="tc-r ${won ? "w" : "l"}">${won ? "W" : "L"}</b><span class="tc-s">${us}-${them}</span>
+      <span class="tc-at">${where(g)}</span><span class="tc-o">${logoHTML(o, 16)}${esc(o.name)}</span></li>`;
+  }).join("");
+  const next = ahead.slice(0, 3).map((g) => {
+    const home = g.home === t.idx;
+    const o = teamOf(home ? g.away : g.home);
+    const p = g.ph == null ? null : home ? g.ph : 1 - g.ph;
+    return `<li><span class="tc-d">${esc(dayLabel(g.day).replace(/^\w+, /, ""))}</span>
+      <span class="tc-at">${where(g)}</span><span class="tc-o">${logoHTML(o, 16)}${esc(o.name)}</span>
+      <span class="tc-p">${p == null ? "" : pct(p, 0)}</span></li>`;
+  }).join("");
+  const odds = ODDS.get(t.idx) || {};
+  const keys = STATE.bracket ? [["reach_s16", "Sweet 16"], ["reach_f4", "Final Four"], ["win_title", "Title"]]
+    : [["make_field", "In the field"], ["reach_s16", "Sweet 16"], ["win_title", "Title"]];
+  const stats = t.eligible === false
+    ? `<p class="tc-none">Not eligible for the NCAA tournament this season.</p>`
+    : `<div class="tc-odds">${keys.map(([k, label]) => `<span><b>${pct(odds[k])}</b><em>${label}</em>
+        <i><u style="width:${(100 * (odds[k] || 0)).toFixed(1)}%"></u></i></span>`).join("")}</div>`;
+  const ap = STATE.polls && STATE.polls.ap ? STATE.polls.ap[t.idx] : null;
+  return `<div class="tc-head" style="--tc:${esc(t.color || "#4e6a82")}">${logoHTML(t, 30)}
+      <div><b class="tc-name">${esc(t.name)}${ap ? `<span class="tc-rk">AP ${ap}</span>` : ""}</b>
+      <span class="tc-sub">${w}-${l} (${cw}-${cl} ${esc(t.conf)})${t.bpi_rank ? `, BPI ${t.bpi_rank}` : ""}</span></div></div>
+    ${note ? `<p class="tc-note">${esc(note)}</p>` : ""}
+    ${stats}
+    ${results ? `<h4>Last ${played.slice(-5).length}</h4><ol class="tc-list">${results}</ol>` : ""}
+    ${next ? `<h4>Next</h4><ol class="tc-list">${next}</ol>` : ""}`;
+}
+
+let POINTER = "mouse";
+document.addEventListener("pointerdown", (e) => { POINTER = e.pointerType; }, true);
+const touched = () => POINTER === "touch";
+
+let CARD_FOR = null;
+function cardBox() {
+  let box = $("tcard");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "tcard";
+    box.className = "tcard";
+    box.hidden = true;
+    box.setAttribute("role", "tooltip");
+    document.body.appendChild(box);
+  }
+  return box;
+}
+function place(box, x, y, below = 18) {
+  const r = box.getBoundingClientRect();
+  let left = x + 16, top = y + below;
+  if (left + r.width > innerWidth - 8) left = Math.max(8, x - r.width - 16);
+  if (top + r.height > innerHeight - 8) top = Math.max(8, y - r.height - 12);
+  box.style.left = `${left}px`;
+  box.style.top = `${top}px`;
+}
+async function showCard(a, slug, x, y) {
+  CARD_FOR = a;
+  try { await Promise.all([loadState(), loadOdds()]); } catch { return; }
+  if (CARD_FOR !== a) return;
+  teamIndex();
+  const t = BY_SLUG.get(slug);
+  if (!t) return;
+  hideTip();
+  const box = cardBox();
+  box.innerHTML = cardHTML(t, a.dataset.note || "");
+  box.hidden = false;
+  if (x == null) {
+    const r = a.getBoundingClientRect();
+    place(box, r.left, r.bottom, 6);
+  } else {
+    place(box, x, y);
+  }
+}
+function hideCard() {
+  CARD_FOR = null;
+  const box = $("tcard");
+  if (box) box.hidden = true;
+}
+
+// A title becomes an instant tip: the browser's own waits a second and
+// cannot be styled.
+function tipBox() {
+  let box = $("ctip");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "ctip";
+    box.className = "ctip";
+    box.hidden = true;
+    box.setAttribute("role", "tooltip");
+    document.body.appendChild(box);
+  }
+  return box;
+}
+function adoptTitle(el) {
+  if (el.hasAttribute("title")) {
+    el.dataset.tt = el.getAttribute("title");
+    el.removeAttribute("title");
+  }
+}
+let TIP_FOR = null;
+function showTip(el, x, y) {
+  adoptTitle(el);
+  if (!el.dataset.tt) return;
+  TIP_FOR = el;
+  const box = tipBox();
+  box.textContent = el.dataset.tt;
+  box.hidden = false;
+  if (x == null) {
+    const r = el.getBoundingClientRect();
+    place(box, r.left, r.bottom, 6);
+  } else {
+    place(box, x, y, 14);
+  }
+}
+function hideTip() {
+  TIP_FOR = null;
+  const box = $("ctip");
+  if (box) box.hidden = true;
+}
+
+function hoverTarget(node) {
+  if (!node || !node.closest) return null;
+  const a = node.closest("a[href]");
+  const slug = slugOfLink(a);
+  if (slug) return { kind: "team", el: a, slug };
+  const el = node.closest("[title], [data-tt]");
+  if (el && !el.closest("#tcard, #ctip, .menu") && el !== document.documentElement) return { kind: "tip", el };
+  return null;
+}
+
+function setupHover() {
+  // A team's numbers are on hand before the first card is asked for.
+  const warm = () => { loadState().catch(() => {}); loadOdds().catch(() => {}); };
+  document.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse" && hoverTarget(e.target)) warm(); }, { once: true });
+
+  document.addEventListener("mouseover", (e) => {
+    if (touched()) return;
+    const h = hoverTarget(e.target);
+    if (!h) return;
+    if (h.kind === "team") {
+      adoptTitle(h.el);
+      if (CARD_FOR !== h.el) showCard(h.el, h.slug, e.clientX, e.clientY);
+    } else if (TIP_FOR !== h.el) {
+      showTip(h.el, e.clientX, e.clientY);
+    }
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (touched()) return;
+    // A page that drew a link under a still pointer gets no mouseover.
+    if (!CARD_FOR && !TIP_FOR) {
+      const h = hoverTarget(e.target);
+      if (h && h.kind === "team") { adoptTitle(h.el); showCard(h.el, h.slug, e.clientX, e.clientY); return; }
+    }
+    if (CARD_FOR && !$("tcard").hidden && CARD_FOR.contains(e.target)) place($("tcard"), e.clientX, e.clientY);
+    else if (TIP_FOR && TIP_FOR.contains(e.target)) place($("ctip"), e.clientX, e.clientY, 14);
+  });
+  document.addEventListener("mouseout", (e) => {
+    if (touched()) return;
+    const to = e.relatedTarget;
+    if (CARD_FOR && !(to && CARD_FOR.contains(to))) hideCard();
+    if (TIP_FOR && !(to && TIP_FOR.contains(to))) hideTip();
+  });
+  // A phone has no hover: a tap on a chart shows what it says, and a tap
+  // anywhere else puts it away. Team links stay links.
+  document.addEventListener("click", (e) => {
+    if (!touched()) return;
+    const h = hoverTarget(e.target);
+    if (h && h.kind === "tip" && !e.target.closest("a, button")) {
+      if (TIP_FOR === h.el) hideTip(); else showTip(h.el);
+      return;
+    }
+    hideTip();
+  });
+  window.addEventListener("scroll", () => { hideCard(); if (!touched()) hideTip(); }, { passive: true });
+  document.addEventListener("focusin", (e) => {
+    const h = e.target.matches && e.target.matches(":focus-visible") ? hoverTarget(e.target) : null;
+    if (h && h.kind === "team") showCard(h.el, h.slug);
+  });
+  document.addEventListener("focusout", () => hideCard());
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { hideCard(); hideTip(); } });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   localTimes();
+  setupHover();
   setupFind($("find"));
   setupFind($("hero-find"));
   markNav();

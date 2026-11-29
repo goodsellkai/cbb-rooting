@@ -31,7 +31,7 @@ from ..data.loader import load_season
 from ..sim.engine import run_league
 from ..sim.leverage import headline, swings
 from ..sim.sample import sample_season
-from . import calendar, cards, history, pages
+from . import calendar, cards, history, pages, questions
 from .payload import clean, league_payload, round4, slug, state_payload, team_payload
 from .projection import project, project_fixed
 from .race import conference_race
@@ -336,8 +336,8 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
         (out / "team" / slug(t.school) / "calendar.ics").write_text(
             calendar.team_calendar(state, t, tp), encoding="utf-8", newline="")
         write_page(out, f"team/{slug(t.school)}", render(
-            template, pages.team_head(state, t, tp, card),
-            pages.team_body(state, t, tp) + pages.team_writeup(state, t, tp),
+            template, pages.team_head(state, t, tp, card, proj),
+            pages.team_body(state, t, tp) + pages.team_writeup(state, t, tp, proj),
             "teampage", {**boot, "team": slug(t.school), "depth": 2}))
         if i % 60 == 0 or i == len(teams):
             log(f"  wrote {i} / {len(teams)} team pages")
@@ -346,9 +346,11 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
         rows = sorted((r for r in league if r["conference"] == c.name),
                       key=lambda r: (-r["p"]["win_conf_tourney"], r["team"]))
         race = pages.race_html(state, c, conference_race(state, c))
+        faq = questions.conference(state, c, rows)
         write_page(out, f"conference/{slug(c.name)}", render(
-            template, pages.conference_head(state, c, rows, n),
-            pages.conference_body(state, c, rows, n, finals.get(c.name) or [], race),
+            template, pages.conference_head(state, c, rows, n, faq),
+            pages.conference_body(state, c, rows, n, finals.get(c.name) or [], race)
+            + (pages.faq_html(faq) if faq else ""),
             "info", {**boot, "depth": 2}))
 
     top = sorted(league, key=lambda r: -r["p"]["win_title"])[:5]
@@ -356,10 +358,13 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
                     out / "card" / "site.png")
     site_card = f"{pages.SITE_URL}/card/site.png?v={build}"
 
-    def info(rel, title, desc, body, extra=""):
+    def info(rel, title, desc, body, extra="", faq=None):
         url = f"{pages.SITE_URL}/{rel}/" if rel else pages.SITE_URL + "/"
         depth = len(rel.split("/")) if rel else 0
         ld = [pages.page_ld(title, desc, url)] + ([] if rel else [pages.website_ld()])
+        if faq:
+            ld.append(pages.faq_ld(faq))
+            body += pages.faq_html(faq)
         write_page(out, rel, render(template, pages.head(title, desc, url, card=site_card,
                                                          ld=ld),
                                     body, "info" if rel else "home", {**boot, "depth": depth},
@@ -370,22 +375,26 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
          f"Every Division I team's chance of making the 76-team NCAA tournament, its likeliest "
          f"seed and the games to root for this week. {top['team']} wins the title in "
          f"{pages.pct(top['p']['win_title'])} of {pages.sims(n)} simulated seasons.",
-         pages.home_body(state, league, proj, st, n, lastnight, movers))
+         pages.home_body(state, league, proj, st, n, lastnight, movers),
+         faq=questions.home(state, league, proj, n))
     info("bracketology", f"Bracketology {state.year}: the projected 76-team NCAA tournament field",
          "The NCAA tournament field if the season ended today, seeded by a committee model that "
          "picked 105 of 108 at-large teams correctly from 2024 to 2026.",
-         pages.bracketology_body(state, proj, league, n, seed_moves))
+         pages.bracketology_body(state, proj, league, n, seed_moves),
+         faq=questions.bracketology(state, proj, league, n))
     info("predictions", f"NCAA tournament predictions {state.year}: every team's odds to "
          "reach each round",
          "Every contender's chance to make the NCAA tournament, the Sweet 16, the Elite Eight, "
          "the Final Four, the title game and to win it all, from simulated seasons.",
-         pages.predictions_body(state, proj, league, n))
+         pages.predictions_body(state, proj, league, n),
+         faq=questions.predictions(state, league, n))
     info("bubble", f"Bubble watch {state.year}: NCAA tournament odds near the cut line",
          "The last teams in and the first out of the projected field, with each team's chance "
-         "of making the NCAA tournament.", pages.bubble_body(state, proj, league, n))
+         "of making the NCAA tournament.", pages.bubble_body(state, proj, league, n),
+         faq=questions.bubble(state, proj, league))
     info("this-week", "This week in college basketball: the games that move the NCAA field",
          "The week's games ranked by how many places in the NCAA tournament field each result moves.",
-         pages.this_week_body(state, st, n))
+         pages.this_week_body(state, st, n), faq=questions.this_week(state, st))
     info("teams", "Every Division I team's NCAA tournament odds",
          "All 365 teams, by conference, with each one's chance of making the NCAA tournament.",
          pages.teams_body(state, league))

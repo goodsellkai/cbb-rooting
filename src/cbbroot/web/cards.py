@@ -17,6 +17,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ..config import CACHE_DIR
 
+MARK = Path(__file__).parent / "static" / "icon-96.png"
+
 HERE = Path(__file__).resolve().parent
 FONT = HERE / "static" / "fonts" / "archivo-latin.woff2"
 W, H = 1200, 630
@@ -65,9 +67,8 @@ def _base() -> tuple[Image.Image, ImageDraw.ImageDraw]:
     d = ImageDraw.Draw(img)
     d.rectangle([0, H - 78, W, H], fill=PAPER)
     d.line([0, H - 78, W, H - 78], fill=STEEL3, width=2)
-    d.ellipse([60, H - 58, 96, H - 22], outline=RIM, width=4)
-    d.line([60, H - 40, 96, H - 40], fill=RIM, width=3)
-    d.line([78, H - 58, 78, H - 22], fill=RIM, width=3)
+    mark = Image.open(MARK).convert("RGBA").resize((44, 44), Image.Resampling.LANCZOS)
+    img.paste(mark, (56, H - 62), mark)
     d.text((110, H - 40), "CBB Rooting Guide", font=font(30, 72, 800), fill=INK, anchor="lm")
     return img, d
 

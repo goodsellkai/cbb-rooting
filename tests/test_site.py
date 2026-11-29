@@ -149,3 +149,23 @@ def test_magic_numbers_and_clinches_agree_with_the_standings(season):
         for m in race:
             if m["status"] == "alive":
                 assert m["magic"] >= 1 and m["chaser"] is not None
+
+
+def test_pages_end_on_questions_people_search(site):
+    conf = sorted((site / "conference").iterdir())[0].name
+    for rel in ("", "bracketology", "bubble", "predictions", "team/t000", f"conference/{conf}"):
+        text = (site / rel / "index.html").read_text(encoding="utf-8")
+        assert '<section class="faq">' in text, rel
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S)
+        kinds = [json.loads(b).get("@type") for b in blocks]
+        assert "FAQPage" in kinds, rel
+
+
+def test_eastern_time_follows_daylight_saving():
+    utc = dt.timezone.utc
+    assert pages.to_eastern(dt.datetime(2027, 3, 14, 6, 59, tzinfo=utc)).hour == 1
+    assert pages.to_eastern(dt.datetime(2027, 3, 14, 7, 0, tzinfo=utc)).hour == 3
+    assert pages.to_eastern(dt.datetime(2026, 11, 1, 5, 59, tzinfo=utc)).hour == 1
+    assert pages.to_eastern(dt.datetime(2026, 11, 1, 6, 0, tzinfo=utc)).hour == 1
+    assert pages.to_eastern(dt.datetime(2026, 11, 1, 6, 0, tzinfo=utc)).minute == 0
+    assert pages.to_eastern(dt.datetime(2026, 12, 1, 0, 30, tzinfo=utc)).day == 30

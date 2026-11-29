@@ -59,7 +59,13 @@ def render(template: str, head: str, main: str, kind: str, boot: dict, extra: st
             .replace("<!--KIND-->", kind)
             .replace("<!--BOOT-->", json.dumps(boot, separators=(",", ":")))
             .replace('/static/app.css"', f'/static/app.css?v={BUILD}"')
-            .replace('/static/app.js"', f'/static/app.js?v={BUILD}"'))
+            .replace('/static/app.js"', f'/static/app.js?v={BUILD}"')
+            # Everything under /static/ is cached for a year, so the icons
+            # carry the build too, or a new mark would not show.
+            .replace('/static/icon.svg"', f'/static/icon.svg?v={BUILD}"')
+            .replace('/static/favicon.ico"', f'/static/favicon.ico?v={BUILD}"')
+            .replace('/static/apple-touch-icon.png"', f'/static/apple-touch-icon.png?v={BUILD}"')
+            .replace('/static/site.webmanifest"', f'/static/site.webmanifest?v={BUILD}"'))
 
 
 def write_page(out: Path, rel: str, html_text: str) -> None:
@@ -323,6 +329,9 @@ def render_site(out: Path, log=print, with_cards: bool = True) -> None:
     if (out / "static").exists():
         shutil.rmtree(out / "static")
     shutil.copytree(HERE / "static", out / "static")
+    manifest = out / "static" / "site.webmanifest"
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace('.png"', f'.png?v={build}"'),
+                        encoding="utf-8")
     template = (HERE / "templates" / "page.html").read_text(encoding="utf-8")
     boot = {"build": build}
     teams = sorted(state.d1_teams, key=lambda t: t.school)

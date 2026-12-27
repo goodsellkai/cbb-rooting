@@ -5,53 +5,72 @@ description: Build a small static export, serve it, and check the pages at deskt
 
 # Verify the site
 
-A change to the web layer is not done until a built page has been looked at.
-The static build rewrites paths, injects the head and writes the data files,
-and most things that break, break there.
+A change to the web layer is not done until a built page has been looked at. The
+dev server is not enough: the static build rewrites paths, injects the head and
+writes the data files, and most things that break, break there.
 
-## Build and serve
+On Kai's Windows laptop write `.venv/Scripts/python.exe` for `python`.
 
-`cbbroot serve` builds a small export into `--out` and serves it. The
-`cbbroot` config in `.claude/launch.json` does that with 20,000 seasons, near
-a minute once the kernel is compiled:
+## Build
 
-```
-preview_start {name: "cbbroot"}
+```bash
+python -m cbbroot.cli export --out site --sims 20000
 ```
 
-Never background a server with Bash. The numbers will be noisy and almost
+Near a minute once the kernel is compiled. The numbers will be noisy and almost
 nothing will clear the significance filter; that is expected and not what is
 being checked.
 
-For a pages-only change there is no need to simulate again:
+For a pages-only change there is no need to simulate again. This writes every
+page from the data already in `site/data`:
 
 ```bash
-.venv/Scripts/python.exe -m cbbroot.cli render --out site --no-cards
+python -m cbbroot.cli render --out site --no-cards
 ```
 
-writes every page from the data already in `site/data`.
+and this takes the live site's numbers when there is no local build:
 
-## Look
+```bash
+python -m cbbroot.cli republish --out site
+```
 
-Check with `javascript_tool` rather than screenshots where possible, since the
-pane often fails to paint:
+`site/` is ignored by git.
 
-- `document.documentElement.scrollWidth` equals `clientWidth`. Any excess is a
-  horizontal scroll, which is the most common regression.
-- The same at `resize_window` mobile (375) and 1280 wide, and in dark mode.
-- Tables: `table.scrollWidth > wrap.clientWidth` says it needs sideways dragging.
-- `.writeup` is present and visible after the app loads. It is what crawlers read.
-- A team page, a conference page, Bracketology, Predictions, the bubble and
-  the season simulator. For March, build the 2026 tournament as of a day with
-  `SeasonState.as_of` and check the bracket, Predictions and a team page.
-- The console, via `read_console_messages`.
+## Check
 
-## Afterwards
+```bash
+pip install playwright && playwright install chromium
+python .claude/skills/verify-site/check_pages.py site \
+  C:/Program Files/Git/ /teams/ /this-week/ /bracketology/ /bubble/ /predictions/ /conference/big-ten/ /team/duke/ /season-simulator/ \
+  --shots shots
+```
 
-Stop the preview server. `site/` is ignored by git, so it can stay.
+It opens each address at 1280 and 390 wide and reports any page that scrolls
+sideways, logs an error, asks for a missing file, or loses `.writeup`, the
+written section crawlers read. If the browser cannot be downloaded, `--channel
+chrome` or `--channel msedge` uses one already installed. If there is none, say
+the pages were not looked at rather than calling the change checked.
+
+Then look at the screenshots, and take them again with `--dark`. The script does
+not know whether a page looks right. For March, build the 2026 tournament as of a day with `SeasonState.as_of` and check
+the bracket, Predictions and a team page.
+
+Tables may scroll inside their wrapper: `table.scrollWidth > wrap.clientWidth`
+says one needs sideways dragging.
+
+## With the desktop app's preview pane
+
+On the laptop the pane is a quick look: `preview_start` the `cbbroot` config in
+`.claude/launch.json`, and never background a server with Bash. Prefer
+`javascript_tool` to screenshots there, since the pane often fails to paint. Stop
+the server afterwards.
 
 ## Cached assets
 
 The HTML tags `app.css` and `app.js` with the build time, so a rebuilt export
 serves fresh ones. Hand-copying a file into an existing export does not: fetch
 the versioned URL with `{cache: "reload"}` first, then reload.
+
+## Afterwards
+
+Delete `shots/`, and any export written outside `site/`.
